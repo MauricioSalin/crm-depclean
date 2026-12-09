@@ -114,7 +114,7 @@ async function contractDocx(marker: string) {
   const zip = new JSZip()
   zip.file("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
   zip.file("_rels/.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
-  zip.file("word/document.xml", `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>CONTRATO DE PRESTAÇÃO DE SERVIÇOS</w:t></w:r></w:p><w:p><w:r><w:t>${marker}</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`)
+  zip.file("word/document.xml", `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>CONTRATO DE PRESTAÇÃO DE SERVIÇOS</w:t></w:r></w:p><w:p><w:r><w:t>${marker}</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">Limite de emergências: </w:t></w:r><w:r><w:t>{{limite</w:t></w:r><w:r><w:t>Emergencias}}</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`)
   return zip.generateAsync({ type: "nodebuffer" })
 }
 
@@ -124,18 +124,23 @@ for (const status of ["draft", "canceled"] as const) {
     const template = { id: "template-edits", name: "Modelo de contrato", kind: "contract", format: "docx", isActive: true, baseFileName: "modelo.docx", placeholders: [] }
     const note = "Cláusula revisada e salva no rascunho"
     const edit = "Alteração conferida após reabrir"
+    const emergencyLimit = 7
+    const emergencyUnlimited = status === "canceled"
+    const expectedLimit = `Limite de emergências: ${emergencyUnlimited ? "ilimitado" : emergencyLimit}`
     let document = await contractDocx(note)
     let ready = status === "canceled"
     const record = () => ({
       ...contractFixture, status, templateId: template.id, templateName: template.name,
       firstDueDate: "2026-08-10",
+      emergencyLimit,
+      emergencyUnlimited,
       installments: [{ number: 1, dueDate: "2026-08-10", value: 350, status: "pending" }],
       firstVisitDate: "2026-07-01",
       documentUrl: "/api/v1/files/contrato-salvo.docx",
       documentFileName: "contrato-salvo.docx",
       internalStatus: ready ? "ready" : "filling",
       formDraft: ready ? {} : {
-        selectedTemplateId: template.id, startDate: contractFixture.creationDate, firstDueDate: "2026-08-10",
+        emergencyLimit, emergencyUnlimited, selectedTemplateId: template.id, startDate: contractFixture.creationDate, firstDueDate: "2026-08-10",
         installmentsCountInput: "12", dueDayInput: "10", selectedUnitIds: contractFixture.unitIds,
         contractValue: 420000, services: contractFixture.services,
       },
@@ -166,6 +171,7 @@ for (const status of ["draft", "canceled"] as const) {
         document = Buffer.from(body.subarray(start, end))
         const xml = await (await JSZip.loadAsync(document)).file("word/document.xml")!.async("string")
         expect(xml).toContain(edit)
+        expect(xml.replace(/<[^>]+>/g, "")).toContain(expectedLimit)
         if (finalized) ready = true
         return route.fulfill(send(record()))
       }
@@ -176,6 +182,8 @@ for (const status of ["draft", "canceled"] as const) {
     await page.getByRole("button", { name: ready ? "Editar documento" : "Avançar", exact: true }).first().click()
     const host = page.locator(".docx-template-editor-host:visible")
     await expect(host).toContainText(note, { timeout: 30_000 })
+    await expect(host).toContainText(expectedLimit)
+    await expect(host).not.toContainText("{{limiteEmergencias}}")
     const editor = host.locator("[contenteditable=true]").first()
     await editor.press("Control+End")
     await page.keyboard.press("Enter")

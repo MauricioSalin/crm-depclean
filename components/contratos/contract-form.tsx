@@ -1257,6 +1257,7 @@ export function ContractForm({
       serviceTypes,
     )
     return {
+      limiteEmergencias: emergencyUnlimited ? "ilimitado" : String(Number(emergencyLimitInput || 15)),
       client: {
         address: formatAddress(selectedUnit?.address),
         assessor: {
@@ -1358,6 +1359,8 @@ export function ContractForm({
     dueDay,
     downPaymentAmount,
     downPaymentsText,
+    emergencyLimitInput,
+    emergencyUnlimited,
     endDate,
     firstVisitDate,
     firstVisitTime,
@@ -2349,6 +2352,7 @@ export function ContractForm({
               kind="contract"
               previewDataKey={[
                 draftPreview?.contractNumber ?? "",
+                docxPreviewVariables?.limiteEmergencias ?? "",
                 selectedClientId,
                 selectedTemplateId,
                 selectedUnitIds.join(","),
