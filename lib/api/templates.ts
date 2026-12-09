@@ -115,6 +115,7 @@ export async function fetchTemplateBaseBinary(id: string) {
 
 export async function generateScheduleTemplatePreviewPdf(input: {
   scheduleId: string
+  serviceTypeId?: string
   kind: "informative" | "certificate"
   templateId?: string
   certificateValidityMonths?: number
@@ -130,6 +131,7 @@ export async function generateScheduleTemplatePreviewPdf(input: {
   const response = await api.post<Blob>(`/schedules/${input.scheduleId}/template-preview`, formData, {
     params: {
       kind: input.kind,
+      serviceTypeId: input.serviceTypeId,
       templateId: input.templateId || undefined,
       certificateValidityMonths: input.certificateValidityMonths,
     },

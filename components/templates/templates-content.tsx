@@ -733,15 +733,23 @@ export function TemplatesContent({ kind, openImport, onImportChange, onEditorSta
   const previewClient = clients.find((client) => client.id === previewClientId)
   const previewContracts = contracts.filter((contract) => contract.clientId === previewClientId)
   const previewSchedules = schedules.filter((schedule) => schedule.clientId === previewClientId)
-  const informativePreviewOptions = buildTemplateSchedulePreviewOptions(previewSchedules, kind, formatDate)
+  const informativePreviewOptions = buildTemplateSchedulePreviewOptions(
+    previewSchedules, kind, formatDate, new Map(services.map((service) => [service.id, service.name])),
+  )
   const activeEmployeeOptions = employees
     .filter((employee) => employee.status === "active")
     .map((employee) => ({ value: employee.id, label: employee.name }))
   const selectedPreviewContract = contracts.find((contract) => contract.id === previewDocumentId)
-  const selectedPreviewSchedule = schedules.find((schedule) => schedule.id === previewDocumentId)
-  const informativeDatesText = informativePreviewOptions.find((option) => option.value === previewDocumentId)?.datesText
-  const informativeDateText = informativePreviewOptions.find((option) => option.value === previewDocumentId)?.dateText
-  const informativeTimeText = informativePreviewOptions.find((option) => option.value === previewDocumentId)?.timeText
+  const selectedScheduleOption = informativePreviewOptions.find((option) => option.value === previewDocumentId)
+  const selectedPreviewSchedule = useMemo(() => {
+    const schedule = schedules.find((item) => item.id === selectedScheduleOption?.scheduleId)
+    return schedule && selectedScheduleOption?.serviceTypeId
+      ? { ...schedule, serviceTypeId: selectedScheduleOption.serviceTypeId, serviceTypeIds: [selectedScheduleOption.serviceTypeId] }
+      : schedule
+  }, [schedules, selectedScheduleOption?.scheduleId, selectedScheduleOption?.serviceTypeId])
+  const informativeDatesText = selectedScheduleOption?.datesText
+  const informativeDateText = selectedScheduleOption?.dateText
+  const informativeTimeText = selectedScheduleOption?.timeText
   const templateSigner = employees.find((employee) => employee.id === formData.signerId)
   const previewVariables = useMemo(
     () =>
@@ -1324,7 +1332,7 @@ export function TemplatesContent({ kind, openImport, onImportChange, onEditorSta
       if (kind === "contract") {
         file = await docxEditorRef.current?.generatePreviewPdf({ previewWatermark: true })
       } else {
-        if (!previewDocumentId) {
+        if (!selectedScheduleOption) {
           throw new Error("Selecione um cliente e um agendamento para gerar o PDF exatamente como ele será enviado.")
         }
 
@@ -1334,7 +1342,8 @@ export function TemplatesContent({ kind, openImport, onImportChange, onEditorSta
         }
 
         file = await generateScheduleTemplatePreviewPdf({
-          scheduleId: previewDocumentId,
+          scheduleId: selectedScheduleOption.scheduleId,
+          serviceTypeId: selectedScheduleOption.serviceTypeId,
           kind,
           templateId: editingTemplate?.id,
           certificateValidityMonths: formData.certificateValidityMonths,

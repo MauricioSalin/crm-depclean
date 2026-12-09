@@ -172,6 +172,7 @@ export function ClientForm({ clientId, isEditing = false, returnTo }: ClientForm
   })
   const [fepamVisibility, setFepamVisibility] = useState({ cpf: false, password: false })
   const selectedClientType = clientTypes.find((type) => type.id === formData.clientTypeId)
+  const responsibleCpfRequired = selectedClientType?.name.trim().toLowerCase() !== "empresa"
   const contractSignerRole = selectedClientType?.contractSignerRole ?? "owner"
   const ownerSignsContract = !formData.withoutContract && contractSignerRole === "owner"
   const assessorSignsContract = !formData.withoutContract && contractSignerRole === "assessor"
@@ -558,9 +559,9 @@ export function ClientForm({ clientId, isEditing = false, returnTo }: ClientForm
       issues.push({ message: "Informe um telefone válido para o cliente.", label: "Telefone" })
     }
 
-    if (!hasText(formData.responsibleCpf)) {
+    if (responsibleCpfRequired && !hasText(formData.responsibleCpf)) {
       issues.push({ message: "Informe o CPF do responsável.", label: "CPF do responsável" })
-    } else if (!isValidCPF(formData.responsibleCpf)) {
+    } else if (hasText(formData.responsibleCpf) && !isValidCPF(formData.responsibleCpf)) {
       issues.push({ message: "Informe um CPF válido para o responsável.", label: "CPF do responsável" })
     }
 
@@ -950,7 +951,7 @@ export function ClientForm({ clientId, isEditing = false, returnTo }: ClientForm
               />
             </div>
             <div className="space-y-2 md:w-[320px]">
-              <Label htmlFor="responsibleCpf">CPF do Responsável *</Label>
+              <Label htmlFor="responsibleCpf">CPF do Responsável{responsibleCpfRequired ? " *" : " (opcional)"}</Label>
               <Input
                 id="responsibleCpf"
                 value={formData.responsibleCpf}

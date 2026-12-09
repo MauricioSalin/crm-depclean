@@ -492,6 +492,7 @@ export function ContractForm({
 
   const [editorView, setEditorView] = useState<"editor" | "preview">("editor")
   const [importedDocxFile, setImportedDocxFile] = useState<File | null>(null)
+  const editorWorkingCopyRef = useRef<{ file: File; templateId: string } | null>(null)
   const [importNoticeOpen, setImportNoticeOpen] = useState(false)
   const [importNoticeText, setImportNoticeText] = useState<string>("")
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false)
@@ -1395,7 +1396,11 @@ export function ContractForm({
   })
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: ContractUpdatePayload }) => updateContract(id, payload),
+    mutationFn: ({ id, payload, document }: {
+      id: string
+      payload: ContractUpdatePayload
+      document?: { file: File; sourceContractNumber?: string }
+    }) => updateContract(id, payload, document),
     onSuccess: async (response) => {
       await queryClient.invalidateQueries({ queryKey: ["contract", response.data.id] })
       await queryClient.invalidateQueries({ queryKey: ["contracts"] })
@@ -1519,15 +1524,16 @@ export function ContractForm({
     }
   }
 
-  const loadFillingDraftDocument = async () => {
-    if (
-      contract?.internalStatus !== "filling"
-      || !contract.documentUrl
-    ) return null
+  const loadSavedContractDocument = async () => {
+    if (editorWorkingCopyRef.current?.templateId === selectedTemplateId) return editorWorkingCopyRef.current.file
+    const savedTemplateId = contract?.internalStatus === "filling"
+      ? contract.documentTemplateId || contract.formDraft?.selectedTemplateId || contract.templateId
+      : contract?.documentTemplateId || contract?.templateId
+    if (!contract?.documentUrl || savedTemplateId !== selectedTemplateId) return null
 
-    const response = await fetch(buildApiFileUrl(contract.documentUrl))
+    const response = await fetch(buildApiFileUrl(contract.documentUrl), { cache: "no-store" })
     if (!response.ok) {
-      throw new Error("Não foi possível carregar o documento salvo no rascunho.")
+      throw new Error("Não foi possível carregar o documento salvo do contrato.")
     }
     const blob = await response.blob()
     return new File(
@@ -1535,6 +1541,16 @@ export function ContractForm({
       contract.documentFileName || `${contract.contractNumber}.docx`,
       { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
     )
+  }
+
+  const returnToContractForm = async () => {
+    try {
+      const file = await docxEditorRef.current?.saveToFile()
+      if (file) editorWorkingCopyRef.current = { file, templateId: selectedTemplateId }
+      setStep("form")
+    } catch {
+      toast.error("Não foi possível preservar a edição ao voltar ao formulário.")
+    }
   }
 
   const navigateWithoutGuard = (destination: { href?: string; back?: boolean } | null) => {
@@ -2081,7 +2097,7 @@ export function ContractForm({
           createdAt: contract?.createdAt ? new Date(contract.createdAt) : new Date(),
         })
         setDraftPreview({ ...preview.data, contractNumber })
-        setImportedDocxFile(await loadFillingDraftDocument())
+        setImportedDocxFile(await loadSavedContractDocument())
         setEditorView("editor")
         setStep("editor")
         toast.success("Prévia do contrato pronta para edição.", { id: toastId })
@@ -2118,7 +2134,7 @@ export function ContractForm({
         createdAt: new Date(reservation.data.createdAt || createdAt),
       })
       setDraftPreview(preview.data)
-      setImportedDocxFile(null)
+      setImportedDocxFile(await loadSavedContractDocument())
       setEditorView("editor")
       setStep("editor")
       toast.success("Prévia do contrato pronta.", { id: toastId })
@@ -2159,6 +2175,7 @@ export function ContractForm({
       const response = targetContractId
         ? await updateMutation.mutateAsync({
             id: targetContractId,
+            document: { file: editedDocxFile, sourceContractNumber: draftMeta?.contractNumber },
             payload: isEditing
               ? {
                   ...basePayload,
@@ -2170,11 +2187,9 @@ export function ContractForm({
             ...basePayload,
             status: "draft",
           })
-      await uploadContractDocument(
-        response.data.id,
-        editedDocxFile,
-        draftMeta?.contractNumber,
-      )
+      if (!targetContractId) {
+        await uploadContractDocument(response.data.id, editedDocxFile, draftMeta?.contractNumber)
+      }
       if (isReplacingClicksignDocument) {
         await replaceContractInClicksign(response.data.id)
       }
@@ -2288,7 +2303,7 @@ export function ContractForm({
             </TabsList>
 
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setStep("form")}>
+              <Button type="button" variant="outline" onClick={() => void returnToContractForm()}>
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 Voltar ao formulário
               </Button>

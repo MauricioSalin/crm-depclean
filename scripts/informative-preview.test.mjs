@@ -69,6 +69,14 @@ test("horários diferentes permanecem associados ao dia correto", () => {
   assert.equal(result.datesText, "17/11/2026 - 08:00\n24/11/2026 - 13:30")
 })
 
+test("Belmais: visita única usa o dia e a hora atuais mesmo com cache legado", () => {
+  const result = options([visit("belmais", "2026-12-10", "rescheduled", {
+    time: "13:30", multiDayGroupId: "", multiDayDates: ["2026-12-07"], multiDayTimes: ["08:00"],
+  })])[0]
+  assert.equal(result.datesText, "10/12/2026 - 13:30")
+  assert.match(result.label, /^10\/12\/2026/)
+})
+
 test("outra recorrência ou unidade não é misturada ao mesmo informativo", () => {
   const result = options([...visits, visit("recurrence", "2027-05-17", "scheduled", { multiDayGroupId: "next" }), visit("other-unit", "2026-12-01", "scheduled", { unitId: "another-unit" })])
   assert.equal(result.length, 3)

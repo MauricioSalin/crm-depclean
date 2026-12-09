@@ -1,29 +1,44 @@
 import type { ScheduleRecord } from "./api/schedules"
 import type { TemplateKind } from "./api/templates"
 
-export function buildTemplateSchedulePreviewOptions(schedules: ScheduleRecord[], kind: TemplateKind, formatDate: (date: string) => string) {
+export function buildTemplateSchedulePreviewOptions(
+  schedules: ScheduleRecord[],
+  kind: TemplateKind,
+  formatDate: (date: string) => string,
+  serviceNames = new Map<string, string>(),
+) {
   const groups = new Map<string, ScheduleRecord[]>()
   if (kind === "contract") return []
   for (const schedule of schedules) {
     if (kind === "informative"
       ? !["draft", "scheduled", "rescheduled", "in_progress"].includes(schedule.status)
       : schedule.status === "cancelled") continue
-    const key = schedule.multiDayGroupId ? `group:${schedule.unitId}:${schedule.multiDayGroupId}` : `schedule:${schedule.id}`
-    const visits = groups.get(key) ?? []
-    visits.push(schedule)
-    groups.set(key, visits)
+    const groupKey = schedule.multiDayGroupId ? `group:${schedule.unitId}:${schedule.multiDayGroupId}` : `schedule:${schedule.id}`
+    const ids = kind === "informative"
+      ? schedule.serviceTypeIds?.length ? schedule.serviceTypeIds : [schedule.serviceTypeId]
+      : [""]
+    for (const id of new Set(ids)) {
+      const key = `${groupKey}:${id}`
+      const visits = groups.get(key) ?? []
+      visits.push(kind === "informative" ? { ...schedule, serviceTypeId: id } : schedule)
+      groups.set(key, visits)
+    }
   }
   return [...groups.values()].map((visits) => {
     visits.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
     const first = visits[0]!
-    const dates = visits.length === 1 && first.multiDayDates?.length && !first.multiDayGroupId
-      ? first.multiDayDates.map((date, index) => ({ date, time: first.multiDayTimes?.[index] || first.time }))
+    const legacyDates = first.multiDayDates ?? []
+    const dates = visits.length === 1 && legacyDates.length > 1 && !first.multiDayGroupId
+      ? legacyDates.map((date, index) => ({ date, time: first.multiDayTimes?.[index] || first.time }))
       : visits.map(({ date, time }) => ({ date, time }))
     const formatter = new Intl.ListFormat("pt-BR")
     const timeValues = dates.map(({ time }) => (time || "08:00").replace(":00", "h"))
+    const serviceTypeId = kind === "informative" ? first.serviceTypeId : undefined
     return {
-      value: first.id,
-      label: `${dates.map(({ date }) => formatDate(date)).join(" e ")} - ${first.serviceTypeName} - ${first.unitName}`,
+      value: serviceTypeId ? `${first.id}:${serviceTypeId}` : first.id,
+      scheduleId: first.id,
+      serviceTypeId,
+      label: `${dates.map(({ date }) => formatDate(date)).join(" e ")} - ${(serviceTypeId && serviceNames.get(serviceTypeId)) || first.serviceTypeName} - ${first.unitName}`,
       dateText: formatter.format([...new Set(dates.map(({ date }) => formatDate(date)))]),
       timeText: new Set(timeValues).size === 1 ? timeValues[0] : formatter.format(dates.map(({ date }, index) => `${timeValues[index]} em ${formatDate(date)}`)),
       datesText: kind === "certificate"

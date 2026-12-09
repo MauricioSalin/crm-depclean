@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Camera, CheckCircle2, Eye, FileText, FileUp, FolderOpen, ImageIcon, Loader2, Paperclip, Pencil, ScanLine, Trash2, X } from "lucide-react"
+import { Camera, CheckCircle2, Download, Eye, FileText, FileUp, FolderOpen, ImageIcon, Loader2, Paperclip, Pencil, ScanLine, Trash2, Video, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { buildApiFileUrl } from "@/lib/api/client"
@@ -53,9 +53,9 @@ interface CompletionNaAttachmentsProps {
 const MAX_ATTACHMENT_FILE_SIZE = 30 * 1024 * 1024
 const SUPPORTED_ATTACHMENT_EXTENSIONS = new Set([
   ".arw", ".avif", ".bmp", ".cr2", ".cr3", ".csv", ".dng", ".doc", ".docx",
-  ".gif", ".heic", ".heif", ".jfif", ".jpe", ".jpeg", ".jpg", ".nef", ".ods",
+  ".gif", ".heic", ".heif", ".jfif", ".jpe", ".jpeg", ".jpg", ".mov", ".mp4", ".nef", ".ods",
   ".odt", ".orf", ".pdf", ".png", ".raf", ".raw", ".rtf", ".rw2", ".tif", ".tiff",
-  ".webp", ".xls", ".xlsb", ".xlsm", ".xlsx",
+  ".webm", ".webp", ".xls", ".xlsb", ".xlsm", ".xlsx",
 ])
 const SUPPORTED_DOCUMENT_MIME_TYPES = new Set([
   "application/csv",
@@ -71,6 +71,9 @@ const SUPPORTED_DOCUMENT_MIME_TYPES = new Set([
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "text/csv",
   "text/rtf",
+  "video/mp4",
+  "video/quicktime",
+  "video/webm",
 ])
 
 function fileExtension(fileName: string) {
@@ -91,7 +94,12 @@ function formatFileSize(size?: number) {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`
 }
 
+function isVideoAttachment(fileName: string, mimeType?: string) {
+  return Boolean(mimeType?.startsWith("video/")) || /\.(mp4|mov|webm)$/i.test(fileName)
+}
+
 function getFileIcon(fileName: string, mimeType?: string) {
+  if (isVideoAttachment(fileName, mimeType)) return <Video className="h-4 w-4" />
   const normalized = `${mimeType ?? ""} ${fileName}`.toLowerCase()
   if (normalized.includes("image") || /\.(arw|avif|bmp|cr2|cr3|dng|gif|heic|heif|jfif|jpe?g|nef|orf|png|raf|raw|rw2|tiff?|webp)$/i.test(fileName)) {
     return <ImageIcon className="h-4 w-4" />
@@ -125,6 +133,7 @@ export function CompletionNaAttachments({
   } | null>(null)
   const [pendingRename, setPendingRename] = useState<ScheduleNaAttachmentRecord | null>(null)
   const [renamedFileName, setRenamedFileName] = useState("")
+  const [videoPreview, setVideoPreview] = useState<ScheduleNaAttachmentRecord | null>(null)
   const totalItems = existingAttachments.length + files.length
 
   useEffect(() => {
@@ -150,7 +159,7 @@ export function CompletionNaAttachments({
     )
 
     if (unsupportedFiles.length > 0) {
-      toast.error("Formato não permitido. Anexe fotos, PDF, Word ou planilhas.")
+      toast.error("Formato não permitido. Anexe fotos, vídeos MP4, MOV ou WebM, PDF, Word ou planilhas.")
     }
     if (oversizedFiles.length > 0) {
       toast.error("Cada anexo deve ter no máximo 30 MB.")
@@ -179,7 +188,7 @@ export function CompletionNaAttachments({
             <div className="min-w-0">
               <p className="text-sm font-semibold">NAs e evidências</p>
               <p className="text-xs text-muted-foreground">
-                Aceita fotos, PDF, Word e planilhas de até 30 MB. Cada arquivo é salvo imediatamente.
+                Aceita fotos, vídeos MP4, MOV e WebM, PDF, Word e planilhas de até 30 MB. Cada arquivo é salvo imediatamente.
               </p>
             </div>
           </div>
@@ -307,7 +316,12 @@ export function CompletionNaAttachments({
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              <Button type="button" variant="ghost" size="icon" className="h-8 w-8 rounded-full" asChild>
+              {isVideoAttachment(attachment.fileName, attachment.mimeType) ? (
+                <Button type="button" variant="ghost" size="icon" className="h-8 w-8 rounded-full"
+                  aria-label={`Reproduzir ${attachment.fileName}`} onClick={() => setVideoPreview(attachment)}>
+                  <Video className="h-4 w-4" />
+                </Button>
+              ) : <Button type="button" variant="ghost" size="icon" className="h-8 w-8 rounded-full" asChild>
                 <a
                   href={buildApiFileUrl(attachment.documentUrl)}
                   target="_blank"
@@ -317,7 +331,7 @@ export function CompletionNaAttachments({
                 >
                   <Eye className="h-4 w-4" />
                 </a>
-              </Button>
+              </Button>}
               <Button
                 type="button"
                 variant="ghost"
@@ -416,6 +430,38 @@ export function CompletionNaAttachments({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <Dialog open={Boolean(videoPreview)} onOpenChange={(open) => { if (!open) setVideoPreview(null) }}>
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{videoPreview?.fileName}</DialogTitle>
+            <DialogDescription>Vídeo anexado ao atendimento</DialogDescription>
+          </DialogHeader>
+          {videoPreview ? (
+            <>
+              <video controls playsInline preload="metadata" className="max-h-[65vh] w-full rounded-lg bg-black"
+                src={buildApiFileUrl(videoPreview.documentUrl)} />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={async () => {
+                  try {
+                    const response = await fetch(buildApiFileUrl(videoPreview.documentUrl))
+                    if (!response.ok) throw new Error()
+                    const url = URL.createObjectURL(await response.blob())
+                    const link = document.createElement("a")
+                    link.href = url
+                    link.download = videoPreview.fileName
+                    link.click()
+                    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+                  } catch {
+                    toast.error("Não foi possível baixar o vídeo.")
+                  }
+                }}>
+                  <Download className="mr-2 h-4 w-4" /> Baixar vídeo
+                </Button>
+              </DialogFooter>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={Boolean(pendingRename)}
         onOpenChange={(open) => {

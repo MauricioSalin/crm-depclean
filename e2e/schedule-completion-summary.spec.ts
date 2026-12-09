@@ -321,7 +321,7 @@ test("ultrapassa dez anexos acumulados no agendamento", async ({ page }) => {
 
   await page.goto(`/agenda?date=${date}`)
   await page.getByRole("button", { name: /Condomínio E2E/ }).click()
-  await expect(page.getByText("Aceita fotos, PDF, Word e planilhas de até 30 MB. Cada arquivo é salvo imediatamente.")).toBeVisible()
+  await expect(page.getByText(/Aceita fotos, vídeos MP4, MOV e WebM/)).toBeVisible()
 
   const fileChooserPromise = page.waitForEvent("filechooser")
   await page.getByRole("button", { name: "Anexar arquivos", exact: true }).click()
@@ -343,7 +343,7 @@ test("ultrapassa dez anexos acumulados no agendamento", async ({ page }) => {
     mimeType: "application/x-msdownload",
     buffer: Buffer.from("executavel"),
   })
-  await expect(page.getByText("Formato não permitido. Anexe fotos, PDF, Word ou planilhas.", { exact: true })).toBeVisible()
+  await expect(page.getByText(/Formato não permitido. Anexe fotos, vídeos MP4, MOV ou WebM/)).toBeVisible()
   await expect.poll(() => uploadedFileNames).toHaveLength(files.length)
 })
 

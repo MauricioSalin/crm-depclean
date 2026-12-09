@@ -82,6 +82,7 @@ export type ContractDownPaymentRecord = {
 }
 
 export type ContractRecord = {
+  documentTemplateId?: string
   emergencyLimit?: number
   emergencyUnlimited?: boolean
   id: string
@@ -330,8 +331,23 @@ export async function importSignedContracts(contracts: ContractImportRow[]) {
   return response.data
 }
 
-export async function updateContract(id: string, payload: ContractUpdatePayload) {
-  const response = await api.patch<{ success: true; data: ContractRecord }>(`/contracts/${resolveContractId(id)}`, payload)
+export async function updateContract(
+  id: string,
+  payload: ContractUpdatePayload,
+  editorDocument?: { file: File; sourceContractNumber?: string },
+) {
+  const path = `/contracts/${resolveContractId(id)}`
+  if (editorDocument) {
+    const form = new FormData()
+    form.append("payload", JSON.stringify(payload))
+    form.append("file", editorDocument.file)
+    if (editorDocument.sourceContractNumber) form.append("sourceContractNumber", editorDocument.sourceContractNumber)
+    const response = await api.patch<{ success: true; data: ContractRecord }>(`${path}/editor`, form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    })
+    return response.data
+  }
+  const response = await api.patch<{ success: true; data: ContractRecord }>(path, payload)
   return response.data
 }
 
