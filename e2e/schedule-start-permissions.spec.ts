@@ -142,3 +142,49 @@ test("técnico inicia atendimento de cliente inadimplente após visualizar o avi
 
   await expect(page.getByRole("heading", { name: "Anexos do atendimento", exact: true })).toBeVisible()
 })
+
+test("técnico encerra a própria visita como não concluída com o motivo obrigatório", async ({ page }) => {
+  const date = currentCivilDate()
+  let visit = {
+    ...scheduleFixture,
+    date,
+    status: "in_progress",
+    canAttachNa: true,
+    additionalEmployeeIds: [assignedTechnician.employeeId],
+    completionStartDate: date,
+    completionStartTime: "08:00",
+  }
+  let statusPayload: unknown
+
+  await installAuthenticatedSession(page, assignedTechnician)
+  await installApiMock(page, assignedTechnician)
+  await page.route("**/api/v1/schedules**", async (route) => {
+    const request = route.request()
+    const { pathname } = new URL(request.url())
+    const schedulePath = "/api/v1/schedules"
+    if (request.method() === "PATCH" && pathname === `${schedulePath}/${visit.id}/status`) {
+      statusPayload = request.postDataJSON()
+      visit = { ...visit, status: "not_completed", canAttachNa: false }
+      await route.fulfill({ json: { success: true, data: visit } })
+      return
+    }
+    if (request.method() === "GET" && (pathname === schedulePath || pathname === `${schedulePath}/${visit.id}`)) {
+      await route.fulfill({ json: { success: true, data: pathname === schedulePath ? [visit] : visit } })
+      return
+    }
+    await route.fallback()
+  })
+
+  await page.goto(`/agenda?date=${date}&scheduleId=${visit.id}`)
+  await page.getByRole("button", { name: "Encerrar atendimento", exact: true }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByRole("button", { name: "Solicitar reagendamento", exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Não concluído", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Marcar como não concluído" })
+  const confirm = dialog.getByRole("button", { name: "Confirmar não conclusão" })
+  await expect(confirm).toBeDisabled()
+  await dialog.getByLabel("Motivo").fill("  Caixas do bloco B cheias  ")
+  await confirm.click()
+  await expect.poll(() => statusPayload).toEqual({ status: "not_completed", reason: "Caixas do bloco B cheias" })
+  await expect(page.getByText("Atendimento marcado como não concluído.", { exact: true })).toBeVisible()
+})

@@ -2,7 +2,7 @@
 import { multiDayDateValues, multiDayTimeValues, multiDayDurationValues } from "@/components/agendamentos/multi-day-date-fields"
 import { PartialCompletionAction } from "@/components/agendamentos/partial-completion-action"
 import { requestScheduleReschedule } from "@/lib/api/schedules"
-import { getRescheduleReasonError, RescheduleReasonFields } from "@/components/agendamentos/reschedule-reason-fields"
+import { getRescheduleReasonError, NonCompletionReasonField, RescheduleReasonFields } from "@/components/agendamentos/reschedule-reason-fields"
 import { EmergencyExhaustedBadge } from "@/components/contratos/emergency-usage"
 
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
@@ -295,7 +295,7 @@ export function AgendaContent({ openDialog, onDialogChange, availabilityOpen = f
   const [attendanceCancelTarget, setAttendanceCancelTarget] = useState<AgendaScheduledServiceRow | null>(null)
   const [completionTarget, setCompletionTarget] = useState<AgendaScheduledServiceRow | null>(null)
   const [completionInfoOpen, setCompletionInfoOpen] = useState(false)
-  const [completionStep, setCompletionStep] = useState<"attachments" | "checkout" | "request">("attachments")
+  const [completionStep, setCompletionStep] = useState<"attachments" | "checkout" | "request" | "not_completed">("attachments")
   const [completionStartDate, setCompletionStartDate] = useState("")
   const [completionStartTime, setCompletionStartTime] = useState("")
   const [completionEndDate, setCompletionEndDate] = useState("")
@@ -612,10 +612,21 @@ export function AgendaContent({ openDialog, onDialogChange, availabilityOpen = f
 
   const [requestReason, setRequestReason] = useState("")
   const [requestNotes, setRequestNotes] = useState("")
-  const requestRescheduleMutation = useMutation({
-    mutationFn: () => requestScheduleReschedule(completionTarget!.id, { rescheduleReason: requestReason, rescheduleNotes: requestNotes.trim() }),
-    onSuccess: async ({ data }) => { reflectScheduleUpdate(data); closeCompletionDialog(); setRequestReason(""); setRequestNotes(""); await invalidateSchedules(); toast.success("Reagendamento solicitado.") },
-    onError: (error) => toast.error(getApiErrorMessage(error, "Não foi possível solicitar reagendamento.")),
+  const closeAttemptMutation = useMutation({
+    mutationFn: (action: "request" | "not_completed") => action === "not_completed"
+      ? updateScheduleStatus(completionTarget!.id, "not_completed", requestNotes.trim())
+      : requestScheduleReschedule(completionTarget!.id, { rescheduleReason: requestReason, rescheduleNotes: requestNotes.trim() }),
+    onSuccess: async ({ data }, action) => {
+      reflectScheduleUpdate(data)
+      closeCompletionDialog()
+      setRequestReason("")
+      setRequestNotes("")
+      await invalidateSchedules()
+      toast.success(action === "not_completed" ? "Atendimento marcado como não concluído." : "Reagendamento solicitado.")
+    },
+    onError: (error, action) => toast.error(getApiErrorMessage(error, action === "not_completed"
+      ? "Não foi possível marcar o atendimento como não concluído."
+      : "Não foi possível solicitar reagendamento.")),
   })
   const saveMutation = useMutation({
     meta: { skipGlobalInvalidation: true },
@@ -1524,7 +1535,7 @@ export function AgendaContent({ openDialog, onDialogChange, availabilityOpen = f
           if (!open && !completionInfoOpen) closeCompletionDialog()
         }}
       >
-        <DialogContent className="flex max-h-[calc(100dvh-1rem)] min-w-0 flex-col gap-0 overflow-hidden p-0 max-sm:left-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0 max-sm:[&_[data-slot=dialog-close]]:right-5 max-sm:[&_[data-slot=dialog-close]]:top-[calc(env(safe-area-inset-top)+1rem)] sm:h-[min(40rem,calc(100dvh-1rem))] sm:max-w-[38rem]">
+        <DialogContent className={`flex max-h-[calc(100dvh-1rem)] min-w-0 flex-col gap-0 overflow-hidden p-0 max-sm:left-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0 max-sm:[&_[data-slot=dialog-close]]:right-5 max-sm:[&_[data-slot=dialog-close]]:top-[calc(env(safe-area-inset-top)+1rem)] sm:h-[min(40rem,calc(100dvh-1rem))] ${completionStep === "checkout" && !isEditingExecution ? "sm:max-w-[min(44rem,calc(100vw-2rem))]" : "sm:max-w-[38rem]"}`}>
           <Button
             type="button"
             variant="ghost"
@@ -1538,7 +1549,7 @@ export function AgendaContent({ openDialog, onDialogChange, availabilityOpen = f
             }
             className="absolute left-3 top-3 z-20 gap-1.5 px-2 text-foreground hover:text-foreground max-sm:top-[calc(env(safe-area-inset-top)+0.85rem)]"
             onClick={() => {
-              if (completionStep === "request") { setCompletionStep("checkout"); return }
+              if (completionStep === "request" || completionStep === "not_completed") { setCompletionStep("checkout"); return }
               if (completionStep === "checkout" && !isEditingExecution) {
                 setCompletionStep("attachments")
                 return
@@ -1574,14 +1585,14 @@ export function AgendaContent({ openDialog, onDialogChange, availabilityOpen = f
           ) : null}
           <DialogHeader className="min-w-0 px-6 pb-4 pt-14 text-left max-sm:px-5 max-sm:pt-[calc(env(safe-area-inset-top)+3.75rem)]">
             <DialogTitle>
-              {completionStep === "request" ? "Solicitar reagendamento" : completionStep === "attachments"
+              {completionStep === "not_completed" ? "Marcar como não concluído" : completionStep === "request" ? "Solicitar reagendamento" : completionStep === "attachments"
                 ? "Anexos do atendimento"
                 : isEditingExecution
                 ? "Editar execução do atendimento"
                 : "Encerrar atendimento"}
             </DialogTitle>
             <DialogDescription>
-              {completionStep === "request" ? "Informe o motivo para solicitar uma nova data ao responsável pelo agendamento." : completionStep === "attachments"
+              {completionStep === "not_completed" ? "Informe por que o atendimento não foi concluído." : completionStep === "request" ? "Informe o motivo para solicitar uma nova data ao responsável pelo agendamento." : completionStep === "attachments"
                 ? "Adicione NAs e evidências da execução. Cada arquivo é salvo no agendamento assim que for anexado."
                 : isEditingExecution
                 ? "Revise o período executado, a equipe de apoio e as observações antes de salvar."
@@ -1590,6 +1601,9 @@ export function AgendaContent({ openDialog, onDialogChange, availabilityOpen = f
           </DialogHeader>
 
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-5 max-sm:px-5">
+            {completionStep === "not_completed" ? (
+              <NonCompletionReasonField value={requestNotes} onChange={setRequestNotes} disabled={closeAttemptMutation.isPending} />
+            ) : null}
             {completionStep === "request" ? <RescheduleReasonFields reason={requestReason} notes={requestNotes} onReasonChange={setRequestReason} onNotesChange={setRequestNotes} /> : null}
             {completionStep === "checkout" ? (
               <AttendanceCompletionFields
@@ -1705,8 +1719,18 @@ export function AgendaContent({ openDialog, onDialogChange, availabilityOpen = f
                 disposalType: completionDisposalType || null, disposalStationId: completionDisposalStationId, disposalQuantityM3: completionDisposalQuantityM3 ?? undefined }}
               onSuccess={(data) => { reflectScheduleUpdate(data); closeCompletionDialog() }} /> : null}
             {completionStep === "checkout" && !isEditingExecution ? <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => { setRequestReason(""); setRequestNotes(""); setCompletionStep("request") }}>Solicitar reagendamento</Button> : null}
-            {completionStep === "request" ? <Button type="button" disabled={requestRescheduleMutation.isPending} onClick={() => { const reasonError = getRescheduleReasonError(requestReason, requestNotes); if (reasonError) { toast.error(reasonError); return } requestRescheduleMutation.mutate() }}>{requestRescheduleMutation.isPending ? "Solicitando..." : "Confirmar solicitação"}</Button> : null}
-            {completionStep !== "request" ? <Button
+            {completionStep === "request" ? <Button type="button" disabled={closeAttemptMutation.isPending} onClick={() => { const reasonError = getRescheduleReasonError(requestReason, requestNotes); if (reasonError) { toast.error(reasonError); return } closeAttemptMutation.mutate("request") }}>{closeAttemptMutation.isPending ? "Solicitando..." : "Confirmar solicitação"}</Button> : null}
+            {completionStep === "checkout" && !isEditingExecution ? (
+              <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => { setRequestNotes(""); setCompletionStep("not_completed") }}>
+                Não concluído
+              </Button>
+            ) : null}
+            {completionStep === "not_completed" ? (
+              <Button type="button" className="w-full sm:w-auto" disabled={closeAttemptMutation.isPending || !requestNotes.trim()} onClick={() => closeAttemptMutation.mutate("not_completed")}>
+                {closeAttemptMutation.isPending ? "Salvando..." : "Confirmar não conclusão"}
+              </Button>
+            ) : null}
+            {completionStep !== "request" && completionStep !== "not_completed" ? <Button
               type="button"
               className={
                 completionStep === "attachments" && !isEditingExecution

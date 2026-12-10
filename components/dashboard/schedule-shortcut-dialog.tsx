@@ -14,7 +14,7 @@ import { CompletionNaAttachments } from "@/components/agendamentos/completion-na
 import { ScheduleDetailsDialog } from "@/components/agendamentos/schedule-details-dialog"
 import { SchedulingFormDialog, type SchedulingFormData } from "@/components/agendamentos/scheduling-form-dialog"
 import { requestScheduleReschedule } from "@/lib/api/schedules"
-import { getRescheduleReasonError, RescheduleReasonFields } from "@/components/agendamentos/reschedule-reason-fields"
+import { getRescheduleReasonError, NonCompletionReasonField, RescheduleReasonFields } from "@/components/agendamentos/reschedule-reason-fields"
 import { Button } from "@/components/ui/button"
 import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog"
 import {
@@ -51,7 +51,7 @@ import { canAccessScheduleCompletion, canStartSchedule } from "@/lib/schedule-pe
 import { cacheSavedSchedule } from "@/lib/schedule-query-cache"
 import { scheduleDisposalValidationMessage, type ScheduleDisposalType } from "@/lib/schedule-disposal"
 
-type CompletionStep = "attachments" | "checkout" | "request"
+type CompletionStep = "attachments" | "checkout" | "request" | "not_completed"
 
 type ScheduleShortcutDialogProps = {
   schedule: ScheduleRecord | null
@@ -359,10 +359,21 @@ export function ScheduleShortcutDialog({
 
   const [requestReason, setRequestReason] = useState("")
   const [requestNotes, setRequestNotes] = useState("")
-  const requestMutation = useMutation({
-    mutationFn: () => requestScheduleReschedule(schedule!.id, { rescheduleReason: requestReason, rescheduleNotes: requestNotes.trim() }),
-    onSuccess: async ({ data }) => { onScheduleChange(data); onClose(); setRequestReason(""); setRequestNotes(""); await invalidateSchedules(); toast.success("Reagendamento solicitado.") },
-    onError: (error) => toast.error(getApiErrorMessage(error, "Não foi possível solicitar reagendamento.")),
+  const closeAttemptMutation = useMutation({
+    mutationFn: (action: "request" | "not_completed") => action === "not_completed"
+      ? updateScheduleStatus(schedule!.id, "not_completed", requestNotes.trim())
+      : requestScheduleReschedule(schedule!.id, { rescheduleReason: requestReason, rescheduleNotes: requestNotes.trim() }),
+    onSuccess: async ({ data }, action) => {
+      onScheduleChange(data)
+      onClose()
+      setRequestReason("")
+      setRequestNotes("")
+      await invalidateSchedules()
+      toast.success(action === "not_completed" ? "Atendimento marcado como não concluído." : "Reagendamento solicitado.")
+    },
+    onError: (error, action) => toast.error(getApiErrorMessage(error, action === "not_completed"
+      ? "Não foi possível marcar o atendimento como não concluído."
+      : "Não foi possível solicitar reagendamento.")),
   })
   const saveMutation = useMutation({
     mutationFn: async ({ target, formData }: { target: ScheduleRecord; formData: SchedulingFormData }) => {
@@ -547,7 +558,7 @@ export function ScheduleShortcutDialog({
           if (!open && !showInformation) onClose()
         }}
       >
-        <DialogContent className="flex max-h-[calc(100dvh-1rem)] min-w-0 flex-col gap-0 overflow-hidden p-0 max-sm:left-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0 max-sm:[&_[data-slot=dialog-close]]:right-5 max-sm:[&_[data-slot=dialog-close]]:top-[calc(env(safe-area-inset-top)+1rem)] sm:h-[min(40rem,calc(100dvh-1rem))] sm:max-w-[38rem]">
+        <DialogContent className={`flex max-h-[calc(100dvh-1rem)] min-w-0 flex-col gap-0 overflow-hidden p-0 max-sm:left-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0 max-sm:[&_[data-slot=dialog-close]]:right-5 max-sm:[&_[data-slot=dialog-close]]:top-[calc(env(safe-area-inset-top)+1rem)] sm:h-[min(40rem,calc(100dvh-1rem))] ${completionStep === "checkout" && !isEditingExecution ? "sm:max-w-[min(44rem,calc(100vw-2rem))]" : "sm:max-w-[38rem]"}`}>
           <Button
             type="button"
             variant="ghost"
@@ -561,7 +572,7 @@ export function ScheduleShortcutDialog({
             }
             className="absolute left-3 top-3 z-20 gap-1.5 px-2 text-foreground hover:text-foreground max-sm:top-[calc(env(safe-area-inset-top)+0.85rem)]"
             onClick={() => {
-              if (completionStep === "request") { setCompletionStep("checkout"); return }
+              if (completionStep === "request" || completionStep === "not_completed") { setCompletionStep("checkout"); return }
               if (isEditingExecution && completionStep === "attachments") {
                 setCompletionStep("checkout")
                 return
@@ -593,14 +604,14 @@ export function ScheduleShortcutDialog({
           ) : null}
           <DialogHeader className="min-w-0 px-6 pb-4 pt-14 text-left max-sm:px-5 max-sm:pt-[calc(env(safe-area-inset-top)+3.75rem)]">
             <DialogTitle>
-              {completionStep === "request" ? "Solicitar reagendamento" : completionStep === "attachments"
+              {completionStep === "not_completed" ? "Marcar como não concluído" : completionStep === "request" ? "Solicitar reagendamento" : completionStep === "attachments"
                 ? "Anexos do atendimento"
                 : isEditingExecution
                 ? "Editar execução do atendimento"
                 : "Encerrar atendimento"}
             </DialogTitle>
             <DialogDescription>
-              {completionStep === "request" ? "Informe o motivo para solicitar uma nova data ao responsável pelo agendamento." : completionStep === "attachments"
+              {completionStep === "not_completed" ? "Informe por que o atendimento não foi concluído." : completionStep === "request" ? "Informe o motivo para solicitar uma nova data ao responsável pelo agendamento." : completionStep === "attachments"
                 ? "Adicione NAs e evidências da execução. Cada arquivo é salvo no agendamento assim que for anexado."
                 : isEditingExecution
                 ? "Revise o período executado, a equipe de apoio e as observações antes de salvar."
@@ -609,6 +620,9 @@ export function ScheduleShortcutDialog({
           </DialogHeader>
 
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-5 max-sm:px-5">
+            {completionStep === "not_completed" ? (
+              <NonCompletionReasonField value={requestNotes} onChange={setRequestNotes} disabled={closeAttemptMutation.isPending} />
+            ) : null}
             {completionStep === "request" ? <RescheduleReasonFields reason={requestReason} notes={requestNotes} onReasonChange={setRequestReason} onNotesChange={setRequestNotes} /> : null}
             {completionStep === "checkout" ? (
               <AttendanceCompletionFields
@@ -724,8 +738,18 @@ export function ScheduleShortcutDialog({
                 disposalType: completionDisposalType || null, disposalStationId: completionDisposalStationId, disposalQuantityM3: completionDisposalQuantityM3 ?? undefined }}
               onSuccess={(data) => { onScheduleChange(data); onClose() }} /> : null}
             {completionStep === "checkout" && !isEditingExecution ? <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => { setRequestReason(""); setRequestNotes(""); setCompletionStep("request") }}>Solicitar reagendamento</Button> : null}
-            {completionStep === "request" ? <Button type="button" disabled={requestMutation.isPending} onClick={() => { const reasonError = getRescheduleReasonError(requestReason, requestNotes); if (reasonError) { toast.error(reasonError); return } requestMutation.mutate() }}>{requestMutation.isPending ? "Solicitando..." : "Confirmar solicitação"}</Button> : null}
-            {completionStep !== "request" ? <Button
+            {completionStep === "request" ? <Button type="button" disabled={closeAttemptMutation.isPending} onClick={() => { const reasonError = getRescheduleReasonError(requestReason, requestNotes); if (reasonError) { toast.error(reasonError); return } closeAttemptMutation.mutate("request") }}>{closeAttemptMutation.isPending ? "Solicitando..." : "Confirmar solicitação"}</Button> : null}
+            {completionStep === "checkout" && !isEditingExecution ? (
+              <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => { setRequestNotes(""); setCompletionStep("not_completed") }}>
+                Não concluído
+              </Button>
+            ) : null}
+            {completionStep === "not_completed" ? (
+              <Button type="button" className="w-full sm:w-auto" disabled={closeAttemptMutation.isPending || !requestNotes.trim()} onClick={() => closeAttemptMutation.mutate("not_completed")}>
+                {closeAttemptMutation.isPending ? "Salvando..." : "Confirmar não conclusão"}
+              </Button>
+            ) : null}
+            {completionStep !== "request" && completionStep !== "not_completed" ? <Button
               type="button"
               className={
                 completionStep === "attachments" && !isEditingExecution

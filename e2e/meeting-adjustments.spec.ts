@@ -49,24 +49,26 @@ for (const path of ["/agenda", "/agendamentos", "/"]) {
     await page.getByRole("button", { name: "Encerrar atendimento", exact: true }).click()
 
     const dialog = page.getByRole("dialog", { name: "Encerrar atendimento", exact: true })
-    const buttons = ["Concluir parcialmente", "Solicitar reagendamento", "Confirmar encerramento"]
+    const buttons = ["Concluir parcialmente", "Solicitar reagendamento", "Não concluído", "Confirmar encerramento"]
       .map((name) => dialog.getByRole("button", { name, exact: true }))
     await expect.poll(async () => {
-      const [partial, reschedule, confirm, bounds] = await Promise.all([
+      const [partial, reschedule, failed, confirm, bounds] = await Promise.all([
         ...buttons.map((button) => button.boundingBox()),
         dialog.boundingBox(),
       ])
-      return Boolean(partial && reschedule && confirm && bounds &&
-        Math.abs(partial.y - reschedule.y) <= 1 && Math.abs(partial.y - confirm.y) <= 1 &&
+      return Boolean(partial && reschedule && failed && confirm && bounds &&
+        Math.abs(partial.y - reschedule.y) <= 1 && Math.abs(partial.y - failed.y) <= 1 && Math.abs(partial.y - confirm.y) <= 1 &&
         partial.x >= bounds.x && partial.x + partial.width < reschedule.x &&
-        reschedule.x + reschedule.width < confirm.x && confirm.x + confirm.width <= bounds.x + bounds.width)
+        reschedule.x + reschedule.width < failed.x && failed.x + failed.width < confirm.x &&
+        confirm.x + confirm.width <= bounds.x + bounds.width)
     }).toBe(true)
 
     await page.setViewportSize({ width: 390, height: 844 })
     await expect.poll(async () => {
-      const [partial, reschedule, confirm] = await Promise.all(buttons.map((button) => button.boundingBox()))
-      return Boolean(partial && reschedule && confirm &&
-        partial.y + partial.height < reschedule.y && reschedule.y + reschedule.height < confirm.y)
+      const [partial, reschedule, failed, confirm] = await Promise.all(buttons.map((button) => button.boundingBox()))
+      return Boolean(partial && reschedule && failed && confirm &&
+        partial.y + partial.height < reschedule.y && reschedule.y + reschedule.height < failed.y &&
+        failed.y + failed.height < confirm.y)
     }).toBe(true)
   })
 }

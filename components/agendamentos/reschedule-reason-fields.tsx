@@ -54,3 +54,17 @@ export function RescheduleReasonFields({ reason, notes, onReasonChange, onNotesC
     </div>
   )
 }
+
+export function NonCompletionReasonField({ value, onChange, disabled }: {
+  value: string
+  onChange: (value: string) => void
+  disabled?: boolean
+}) {
+  const id = useId()
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>Motivo *</Label>
+      <Textarea id={id} required disabled={disabled} maxLength={2000} value={value} onChange={(event) => onChange(event.target.value)} />
+    </div>
+  )
+}
