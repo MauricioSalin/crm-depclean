@@ -141,7 +141,7 @@ export function ScheduleDetailsDialog({
   useEffect(() => { if (!open) setSelectedDay(null) }, [open])
   const isInitialRoutineVisit = [initialSchedule?.serviceTypeId, ...(initialSchedule?.serviceTypeIds ?? []), ...(initialSchedule?.serviceItems ?? []).map((service) => service.serviceTypeId)]
     .includes("srv-visita-de-rotina")
-  const shouldLoadDetails = hasGroup || (isInitialRoutineVisit && Boolean(initialSchedule?.contractId)) || Boolean(initialSchedule && ["completed", "partially_completed"].includes(initialSchedule.status))
+  const shouldLoadDetails = hasGroup || (isInitialRoutineVisit && Boolean(initialSchedule?.contractId)) || Boolean(initialSchedule && ["completed", "partially_completed", "not_completed"].includes(initialSchedule.status))
   const detailsQuery = useQuery({
     queryKey: ["schedule", initialSchedule?.id],
     queryFn: () => getScheduleById(initialSchedule!.id),
@@ -170,6 +170,7 @@ export function ScheduleDetailsDialog({
     enabled: open && mode === "history" && Boolean(initialSchedule?.id),
     staleTime: 0,
   })
+  const [secondReturnDate, setSecondReturnDate] = useState("")
   const [customDate, setCustomDate] = useState("")
   const [customTime, setCustomTime] = useState("")
   const [rescheduleReason, setRescheduleReason] = useState("")
@@ -186,6 +187,7 @@ export function ScheduleDetailsDialog({
   useEffect(() => {
     if (!open || !schedule) return
     setMode("details")
+    setSecondReturnDate("")
     setCustomDate(schedule.date)
     setCustomTime(schedule.time || "08:00")
     const requested = getRequestedRescheduleDetails(schedule)
@@ -251,7 +253,11 @@ export function ScheduleDetailsDialog({
 
   const rescheduleMutation = useMutation({
     mutationFn: (payload: Parameters<typeof rescheduleSchedule>[1]) =>
-      isVisitContext ? updateSchedule(schedule!.id, payload) : rescheduleSchedule(schedule!.id, payload),
+      secondReturnDate ? updateSchedule(schedule!.id, {
+        ...payload, durationType: "days", durationValue: 2,
+        multiDayDates: [payload.scheduledDate, secondReturnDate],
+        multiDayTimes: [payload.scheduledTime || "08:00", payload.scheduledTime || "08:00"],
+      }) : isVisitContext ? updateSchedule(schedule!.id, payload) : rescheduleSchedule(schedule!.id, payload),
     onMutate: () => {
       const toastId = toast.loading("Reagendando atendimento...")
       return { toastId }
@@ -378,6 +384,10 @@ export function ScheduleDetailsDialog({
     }
     if (!date) {
       toast.error("Escolha uma data para reagendar.")
+      return
+    }
+    if (secondReturnDate && secondReturnDate <= date) {
+      toast.error("O segundo dia do retorno deve ser posterior ao primeiro.")
       return
     }
     const scheduledTime = time || schedule.time || "08:00"
@@ -633,6 +643,15 @@ export function ScheduleDetailsDialog({
 
                 <RescheduleReasonFields reason={rescheduleReason} notes={rescheduleNotes} onReasonChange={setRescheduleReason} onNotesChange={setRescheduleNotes} />
 
+                {["partially_completed", "rescheduled"].includes(schedule.status) &&
+                  (!(initialSchedule?.multiDayTotal && initialSchedule.multiDayTotal > 1) ||
+                    (selectedVisit ?? initialSchedule)?.multiDayIndex === initialSchedule.multiDayTotal) ? (
+                  <div className="space-y-2">
+                    <Label htmlFor="second-return-date">Segundo dia do retorno (opcional)</Label>
+                    <Input type="date" id="second-return-date" value={secondReturnDate} min={customDate}
+                      onChange={(event) => setSecondReturnDate(event.target.value)} disabled={rescheduleMutation.isPending} />
+                  </div>
+                ) : null}
                 {isMultiDayMainSchedule ? (
                   <p className="rounded-2xl bg-primary/5 px-4 py-3 text-sm text-foreground">
                     Este é o primeiro dia. Ao reagendar, os {multiDayTotal} dias do atendimento serão movidos juntos.

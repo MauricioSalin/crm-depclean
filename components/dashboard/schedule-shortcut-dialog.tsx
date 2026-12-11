@@ -146,7 +146,7 @@ export function ScheduleShortcutDialog({
   const canOpenCompletion = Boolean(schedule && canAccessScheduleCompletion(schedule, currentUser))
   const canStart = Boolean(schedule && canStartSchedule(schedule, currentUser, []))
   const canEditCompletedExecution = Boolean(
-    schedule?.status === "completed" && canManageAgenda && canManageLockedSchedules,
+    schedule && ["completed", "partially_completed", "not_completed"].includes(schedule.status) && canManageAgenda && canManageLockedSchedules,
   )
   const canEdit = Boolean(
     schedule &&
@@ -313,7 +313,7 @@ export function ScheduleShortcutDialog({
   const completeMutation = useMutation({
     mutationFn: (target: ScheduleRecord) => {
       const hasExistingNa = Boolean(target.naAttachments?.length || target.naDocumentUrl)
-      if (target.status !== "completed" && !hasExistingNa) {
+      if (target.status === "in_progress" && !hasExistingNa) {
         throw new Error("Anexe ao menos uma NA ou evidência antes de concluir o atendimento.")
       }
 
@@ -333,10 +333,10 @@ export function ScheduleShortcutDialog({
       })
     },
     onMutate: (target) => ({
-      toastId: toast.loading(target.status === "completed" ? "Salvando execução..." : "Concluindo atendimento..."),
+      toastId: toast.loading(["completed", "partially_completed", "not_completed"].includes(target.status) ? "Salvando execução..." : "Concluindo atendimento..."),
     }),
     onSuccess: async ({ data }, target, context) => {
-      const editingExecution = target.status === "completed"
+      const editingExecution = ["completed", "partially_completed", "not_completed"].includes(target.status)
       onScheduleChange(data)
       await invalidateSchedules()
       onClose()
@@ -348,7 +348,7 @@ export function ScheduleShortcutDialog({
       })
     },
     onError: (error, target, context) => {
-      const fallback = target.status === "completed"
+      const fallback = ["completed", "partially_completed", "not_completed"].includes(target.status)
         ? "Não foi possível atualizar a execução."
         : "Não foi possível concluir o atendimento."
       toast.error(getApiErrorMessage(error, fallback), {
@@ -532,7 +532,7 @@ export function ScheduleShortcutDialog({
         }}
         canEditExecution={canManageAgenda && canManageLockedSchedules}
         onEditExecution={(target) => {
-          if (!canManageAgenda || !canManageLockedSchedules || target.status !== "completed") return
+          if (!canManageAgenda || !canManageLockedSchedules || !["completed", "partially_completed", "not_completed"].includes(target.status)) return
           pendingVisitAction.current = target.id !== schedule?.id ? { id: target.id, execution: true } : null
           onScheduleChange(target)
           setIsEditingExecution(true)

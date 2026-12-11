@@ -378,7 +378,7 @@ export function AgendaContent({ openDialog, onDialogChange, availabilityOpen = f
   }, [currentUser])
 
   const openExecutionEditDialog = useCallback((schedule: AgendaScheduledServiceRow) => {
-    if (!["completed", "partially_completed"].includes(schedule.status) || !canEditCompletedExecution) return
+    if (!["completed", "partially_completed", "not_completed"].includes(schedule.status) || !canEditCompletedExecution) return
 
     const now = currentCompletionDateTime()
     const defaultDate = schedule.completionStartDate || now.date || schedule.date
@@ -1000,7 +1000,7 @@ export function AgendaContent({ openDialog, onDialogChange, availabilityOpen = f
       disposalStationId: string
       disposalQuantityM3: number | null
     }) => {
-      const isEditingExecution = ["completed", "partially_completed"].includes(schedule.status)
+      const isEditingExecution = ["completed", "partially_completed", "not_completed"].includes(schedule.status)
       const hasExistingNa = Boolean(schedule.naAttachments?.length || schedule.naDocumentUrl)
       if (!isEditingExecution && !hasExistingNa) {
         throw new Error("Anexe ao menos uma NA ou evidência antes de concluir o atendimento.")
@@ -1023,12 +1023,12 @@ export function AgendaContent({ openDialog, onDialogChange, availabilityOpen = f
     },
     onMutate: ({ schedule }) => {
       const toastId = toast.loading(
-        ["completed", "partially_completed"].includes(schedule.status) ? "Salvando execução..." : "Concluindo atendimento...",
+        ["completed", "partially_completed", "not_completed"].includes(schedule.status) ? "Salvando execução..." : "Concluindo atendimento...",
       )
       return { toastId }
     },
     onSuccess: ({ data }, variables, context) => {
-      const isEditingExecution = ["completed", "partially_completed"].includes(variables.schedule.status)
+      const isEditingExecution = ["completed", "partially_completed", "not_completed"].includes(variables.schedule.status)
       reflectScheduleUpdate(data)
       closeCompletionDialog()
       toast.success(isEditingExecution ? "Execução atualizada." : "Atendimento concluído.", {
@@ -1039,7 +1039,7 @@ export function AgendaContent({ openDialog, onDialogChange, availabilityOpen = f
       })
     },
     onError: (error: any, variables, context) => {
-      const fallback = ["completed", "partially_completed"].includes(variables.schedule.status)
+      const fallback = ["completed", "partially_completed", "not_completed"].includes(variables.schedule.status)
         ? "Não foi possível atualizar a execução."
         : "Não foi possível concluir o atendimento."
       toast.error(getApiErrorMessage(error, fallback), {
@@ -1432,7 +1432,7 @@ export function AgendaContent({ openDialog, onDialogChange, availabilityOpen = f
   }, [currentUser, openSchedule, schedules, searchParams, setSelectedDate])
 
   const detailsSchedule = completionInfoOpen ? completionTarget : selectedSchedule
-  const isEditingExecution = Boolean(completionTarget && ["completed", "partially_completed"].includes(completionTarget.status))
+  const isEditingExecution = Boolean(completionTarget && ["completed", "partially_completed", "not_completed"].includes(completionTarget.status))
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">

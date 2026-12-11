@@ -71,6 +71,7 @@ export type ScheduleRecord = {
   remainingRecurringVisits?: Array<{ date: string; time: string; duration: number }>
   visits?: ScheduleRecord[]
   individualVisit?: boolean
+  canExtendLastVisit?: boolean
   isManual: boolean
   isClientDelinquent: boolean
   clientId: string
@@ -231,6 +232,7 @@ export function getScheduleVisitContext(schedule: ScheduleRecord): ScheduleRecor
   return {
     ...schedule,
     individualVisit: true,
+    canExtendLastVisit: schedule.canExtendLastVisit ?? (Number(schedule.multiDayIndex) === Number(schedule.multiDayTotal) && ["partially_completed", "rescheduled"].includes(schedule.status)),
     visits: undefined,
     remainingRecurringVisits: undefined,
     multiDayGroupId: undefined,

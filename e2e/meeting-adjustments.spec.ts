@@ -336,3 +336,26 @@ for (const width of [1440, 390]) {
     await expect(page.getByLabel("Valor do Contrato *", { exact: true })).toBeDisabled()
   })
 }
+
+test("reagenda retorno parcial em dois dias na mesma confirmação", async ({ page }) => {
+  const visit = { status: "partially_completed", date: today(), canAttachNa: false }
+  await mockSchedule(page, visit)
+  const first = "2027-01-07"
+  const second = "2027-01-08"
+  let saved: Record<string, unknown> | undefined
+  await page.route("**/reschedule-options*", (route) => route.fulfill({ json: { success: true, data: [{ date: first, time: "08:00" }] } }))
+  await page.route(`**/schedules/${scheduleFixture.id}`, async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback()
+    saved = route.request().postDataJSON()
+    return route.fulfill({ json: { success: true, data: { ...scheduleFixture, status: "rescheduled", date: first } } })
+  })
+  await page.goto(`/agenda?date=${today()}&scheduleId=${scheduleFixture.id}`)
+  const dialog = page.getByRole("dialog")
+  await dialog.getByRole("button", { name: "Reagendar", exact: true }).click()
+  await dialog.getByRole("combobox", { name: "Motivo do reagendamento *" }).click()
+  await page.getByRole("option", { name: "Chuva" }).click()
+  await dialog.getByLabel("Segundo dia do retorno (opcional)").fill(second)
+  await dialog.getByRole("button", { name: /07.01.2027.*08:00/ }).click()
+  await expect.poll(() => saved?.multiDayDates).toEqual([first, second])
+  expect(saved).toMatchObject({ durationType: "days", durationValue: 2, scheduledDate: first })
+})

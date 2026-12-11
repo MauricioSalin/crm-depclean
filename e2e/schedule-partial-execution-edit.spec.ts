@@ -2,13 +2,13 @@ import { expect, test } from "@playwright/test"
 import { installApiMock, scheduleFixture } from "./support/api-mock"
 import { installAuthenticatedSession } from "./support/session"
 
-for (const entry of ["agenda", "agendamentos"]) {
-  test(`o lápis abre e salva a execução parcial em ${entry} mantendo o dia e o status`, async ({ page }) => {
+for (const entry of ["agenda", "agendamentos"]) for (const status of ["partially_completed", "not_completed"]) {
+  test(`o lápis abre e salva a execução com status ${status} em ${entry} mantendo o dia e o status`, async ({ page }) => {
     await installAuthenticatedSession(page)
     await installApiMock(page)
     let current = {
       ...scheduleFixture, id: "porto-gravatai-day-2", clientName: "Condomínio Porto Gravataí",
-      status: "partially_completed", date: "2026-11-24", time: "08:00",
+      status, date: "2026-11-24", time: "08:00",
       completionStartDate: "2026-11-24", completionStartTime: "09:35",
       completionEndDate: "2026-11-24", completionEndTime: "16:10", executionDurationMinutes: 395,
       naAttachments: [], naDocumentUrl: "", attendanceDisposal: null, attendanceVehiclePlate: "",

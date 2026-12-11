@@ -110,6 +110,7 @@ export interface SchedulingFormData {
 
 interface EditingSchedule {
   individualVisit?: boolean
+  canExtendLastVisit?: boolean
   multiDayGroupId?: string
   multiDayDates?: string[]
   multiDayTimes?: string[]
@@ -576,7 +577,7 @@ export function SchedulingFormDialog({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (isSubmitting) return
-    if (editingSchedule?.individualVisit && formData.durationType === "days" && formData.duration > 1) {
+    if (editingSchedule?.individualVisit && !editingSchedule.canExtendLastVisit && formData.durationType === "days" && formData.duration > 1) {
       toast.error("Para alterar vários dias, volte ao atendimento completo.")
       return
     }
@@ -1035,7 +1036,7 @@ export function SchedulingFormDialog({
                 <Select
                   value={formData.durationType}
                   onValueChange={(value) => setFormData((current) => ({ ...current, durationType: value as ScheduleDurationType,
-                    duration: editingSchedule?.individualVisit && value === "days" ? 1 : current.duration }))}
+                    duration: editingSchedule?.individualVisit && !editingSchedule.canExtendLastVisit && value === "days" ? 1 : current.duration }))}
                 >
                   <SelectTrigger id="schedule-duration-type" className="w-full">
                     <SelectValue />
@@ -1055,7 +1056,7 @@ export function SchedulingFormDialog({
                   value={formData.duration}
                   onValueChange={(duration) => setFormData((current) => ({ ...current, duration }))}
                   min={1}
-                  max={editingSchedule?.individualVisit && formData.durationType === "days" ? 1 : undefined}
+                  max={editingSchedule?.individualVisit && !editingSchedule.canExtendLastVisit && formData.durationType === "days" ? 1 : undefined}
                   step={1}
                 />
               </div>
