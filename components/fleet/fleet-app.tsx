@@ -337,6 +337,8 @@ export function FleetApp() {
     )
     const isRequests = kind === "requests",
       isFuel = kind === "fuels"
+    const openDetails = (record: FleetRecord) =>
+      open(isRequests ? { kind: "request-detail", record } : { kind: "record", record })
     return (
       <FleetTable
         icon={isRequests ? ClipboardCheck : isFuel ? Fuel : Wrench}
@@ -355,16 +357,14 @@ export function FleetApp() {
         }
         rows={items.map((r) => ({
           id: r.id,
-          onClick: isRequests ? () => open({ kind: "request-detail", record: r }) : undefined,
+          onClick: isRequests || isFuel ? () => openDetails(r) : undefined,
           search: `${r.name} ${data?.vehicles.find((v) => v.id === r.vehicleId)?.plate}`,
           cells: [
             <button
               key="name"
               type="button"
-              className={isRequests ? "cursor-pointer text-left font-medium hover:text-primary" : "text-left font-medium hover:text-primary"}
-              onClick={() =>
-                open(isRequests ? { kind: "request-detail", record: r } : { kind: "record", record: r })
-              }
+              className={`text-left font-medium hover:text-primary ${isRequests || isFuel ? "cursor-pointer" : ""}`}
+              onClick={() => openDetails(r)}
             >
               {r.name}
             </button>,
@@ -393,8 +393,7 @@ export function FleetApp() {
               items={[
                 {
                   label: "Ver detalhes",
-                  onClick: () =>
-                    open(isRequests ? { kind: "request-detail", record: r } : { kind: "record", record: r }),
+                  onClick: () => openDetails(r),
                 },
                 ...(kind === "maintenance" && can("maintenance.edit")
                   ? [{ label: "Editar", onClick: () => open({ kind: "maintenance", record: r }) }]
