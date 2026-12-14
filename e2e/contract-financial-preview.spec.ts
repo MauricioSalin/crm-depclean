@@ -1,17 +1,7 @@
 import { expect, test } from "@playwright/test"
-import JSZip from "jszip"
+import { docx, docxType } from "./support/contract-docx"
 import { contractFixture, installApiMock } from "./support/api-mock"
 import { installAuthenticatedSession } from "./support/session"
-
-const docxType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-
-async function docx(text: string) {
-  const zip = new JSZip()
-  zip.file("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
-  zip.file("_rels/.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
-  zip.file("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>' + text + '</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>')
-  return zip.generateAsync({ type: "nodebuffer" })
-}
 
 test("envia alterações de valor para revisão e gera prévia com o valor e as parcelas atuais", async ({ page }) => {
   test.setTimeout(90_000)

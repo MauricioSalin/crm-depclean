@@ -493,8 +493,8 @@ export function ContractForm({
 
   const [editorView, setEditorView] = useState<"editor" | "preview">("editor")
   const [importedDocxFile, setImportedDocxFile] = useState<File | null>(null)
-  const editorWorkingCopyRef = useRef<{ file: File; templateId: string; paymentTerms: string } | null>(null)
-  const editorPaymentTermsRef = useRef("")
+  const editorWorkingCopyRef = useRef<{ file: File; templateId: string; documentInputs: string } | null>(null)
+  const editorDocumentInputsRef = useRef("")
   const [pendingDocumentRefresh, setPendingDocumentRefresh] = useState<(() => void) | null>(null)
   const [importNoticeOpen, setImportNoticeOpen] = useState(false)
   const [importNoticeText, setImportNoticeText] = useState<string>("")
@@ -712,14 +712,20 @@ export function ContractForm({
     () => JSON.stringify({ clientId: selectedClientId, formData: fillingDraftFormData }),
     [fillingDraftFormData, selectedClientId],
   )
-  const paymentTermsKey = (data: typeof fillingDraftFormData) => JSON.stringify([
+  const documentInputsKey = (data: typeof fillingDraftFormData) => JSON.stringify([
     data.contractValue,
     Number(data.installmentsCountInput),
     Number(data.dueDayInput),
     data.firstDueDate,
     data.downPayments.map(({ value, dueDate }) => [value, dueDate]),
+    data.services
+      .filter((service) => service.serviceTypeId)
+      .map(({ serviceTypeId, clauses }) => [
+        serviceTypeId,
+        clauses?.length ? clauses : serviceTypeById.get(serviceTypeId)?.clauses ?? [],
+      ]),
   ])
-  const paymentTerms = paymentTermsKey(fillingDraftFormData)
+  const documentInputs = documentInputsKey(fillingDraftFormData)
   const savedDocumentTemplateId = contract?.documentTemplateId
     || (contract?.internalStatus === "filling" ? contract.formDraft?.selectedTemplateId : undefined)
     || contract?.templateId
@@ -727,12 +733,12 @@ export function ContractForm({
     ? editorWorkingCopyRef.current
     : null
   const hasSavedDocument = Boolean(isEditing && contract?.documentUrl && savedDocumentTemplateId === selectedTemplateId)
-  const savedPaymentTerms = hasSavedDocument && draftBaseline
-    ? paymentTermsKey(JSON.parse(draftBaseline).formData)
+  const savedDocumentInputs = hasSavedDocument && draftBaseline
+    ? documentInputsKey(JSON.parse(draftBaseline).formData)
     : null
-  const documentPaymentTerms = workingDocument?.paymentTerms ?? savedPaymentTerms
-  const paymentTermsChanged = documentPaymentTerms !== null && documentPaymentTerms !== paymentTerms
-  const requiresDocumentSave = paymentTermsChanged || (savedPaymentTerms !== null && savedPaymentTerms !== paymentTerms)
+  const previousDocumentInputs = workingDocument?.documentInputs ?? savedDocumentInputs
+  const documentInputsChanged = previousDocumentInputs !== null && previousDocumentInputs !== documentInputs
+  const requiresDocumentSave = documentInputsChanged || (savedDocumentInputs !== null && savedDocumentInputs !== documentInputs)
   draftSnapshotRef.current = draftSnapshot
   const hasUnsavedChanges = Boolean(draftBaseline) && (draftSnapshot !== draftBaseline || editorDirty)
   const editingService = services.find(s => s.id === editingServiceId)
@@ -1498,7 +1504,7 @@ export function ContractForm({
 
   const saveFillingDraft = async (navigateAfterSave = true, documentFile?: File) => {
     if (!documentFile && requiresDocumentSave) {
-      toast.error("Avance para revisar o documento com os novos valores antes de salvar.")
+      toast.error("Avance para revisar o documento atualizado antes de salvar.")
       return false
     }
     if (!selectedClientId) {
@@ -1573,12 +1579,12 @@ export function ContractForm({
 
   const openContractDocument = async () => {
     const showDocument = (file: File | null) => {
-      editorPaymentTermsRef.current = paymentTerms
+      editorDocumentInputsRef.current = documentInputs
       setImportedDocxFile(file)
       setEditorView("editor")
       setStep("editor")
     }
-    if (paymentTermsChanged) {
+    if (documentInputsChanged) {
       setPendingDocumentRefresh(() => () => showDocument(null))
       return
     }
@@ -1588,7 +1594,7 @@ export function ContractForm({
   const returnToContractForm = async () => {
     try {
       const file = await docxEditorRef.current?.saveToFile()
-      if (file) editorWorkingCopyRef.current = { file, templateId: selectedTemplateId, paymentTerms: editorPaymentTermsRef.current }
+      if (file) editorWorkingCopyRef.current = { file, templateId: selectedTemplateId, documentInputs: editorDocumentInputsRef.current }
       setStep("form")
     } catch {
       toast.error("Não foi possível preservar a edição ao voltar ao formulário.")
@@ -2366,7 +2372,7 @@ export function ContractForm({
               </Button>
               {importedDocxFile ? (
                 <Button type="button" variant="outline" onClick={() => setPendingDocumentRefresh(() => () => {
-                  editorPaymentTermsRef.current = paymentTerms
+                  editorDocumentInputsRef.current = documentInputs
                   setImportedDocxFile(null)
                   setEditorView("editor")
                 })}>
@@ -2419,11 +2425,7 @@ export function ContractForm({
                 selectedClientId,
                 selectedTemplateId,
                 selectedUnitIds.join(","),
-                totalValue,
-                downPaymentValue,
-                downPayments.map((entry) => `${entry.value}:${entry.dueDate}`).join(","),
-                installmentsCount,
-                dueDay,
+                documentInputs,
               ].join("|")}
               previewVariables={docxPreviewVariables}
               sourceFile={importedDocxFile}
