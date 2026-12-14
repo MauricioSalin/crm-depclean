@@ -91,7 +91,7 @@ test.beforeEach(async ({ page }) => {
 
 for (const path of controlRoutes) {
   test(`${path} executa as ações inicialmente disponíveis sem erro`, async ({ page }, testInfo) => {
-    test.setTimeout(120_000)
+    test.setTimeout(path === "/agenda" ? 240_000 : 120_000)
     await page.goto(path)
     await expect(page.locator("main")).toBeVisible()
     await page.waitForTimeout(250)

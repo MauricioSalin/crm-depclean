@@ -1038,11 +1038,12 @@ function getVariablePathFromText(text: string, offset: number) {
   return null
 }
 
-async function waitForRenderedPages(host: HTMLElement | null, timeoutMs = 3000, previewKey?: number) {
+async function waitForRenderedPages(getHost: () => HTMLElement | null, previewKey: number) {
   const startedAt = Date.now()
 
-  while (Date.now() - startedAt < timeoutMs) {
-    const isExpectedPreview = !previewKey || host?.dataset.previewRenderKey === String(previewKey)
+  while (Date.now() - startedAt < 30_000) {
+    const host = getHost()
+    const isExpectedPreview = host?.dataset.previewRenderKey === String(previewKey)
     const pages = Array.from(host?.querySelectorAll<HTMLElement>(".layout-page") ?? [])
 
     if (isExpectedPreview && pages.length > 0) {
@@ -1052,7 +1053,7 @@ async function waitForRenderedPages(host: HTMLElement | null, timeoutMs = 3000, 
     await new Promise((resolve) => window.setTimeout(resolve, 80))
   }
 
-  return Array.from(host?.querySelectorAll<HTMLElement>(".layout-page") ?? [])
+  return []
 }
 
 function downloadGeneratedFile(file: File) {
@@ -2713,10 +2714,7 @@ export const DocxTemplateEditor = forwardRef<DocxTemplateEditorRef, DocxTemplate
       setErrorMessage(null)
       await refreshPreview()
       const targetPreviewKey = previewRenderKeyRef.current
-      await new Promise((resolve) => window.requestAnimationFrame(resolve))
-      await new Promise((resolve) => window.requestAnimationFrame(resolve))
-
-      const pages = await waitForRenderedPages(previewHostRef.current, 3000, targetPreviewKey)
+      const pages = await waitForRenderedPages(() => previewHostRef.current, targetPreviewKey)
 
       if (pages.length === 0) {
         throw new Error("A prévia ainda não foi renderizada para gerar o PDF.")

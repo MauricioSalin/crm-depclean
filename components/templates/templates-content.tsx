@@ -461,6 +461,7 @@ function buildPreviewVariables(params: {
   const reservoirRows = buildReservoirRows(unit)
   const unitValidityMonths = Math.max(1, Math.trunc(Number(unit?.reservoirProfile?.validityMonths ?? 6) || 6))
   const templateValidityMonths = Math.max(1, Math.trunc(Number(certificateValidityMonths ?? 6) || 6))
+  const firstDueDate = contract?.firstDueDate || contract?.installments[0]?.dueDate
   const downPaymentValue = contract?.downPaymentValue ?? 0
   const downPayments = contract?.downPayments?.length
     ? contract.downPayments
@@ -563,12 +564,12 @@ function buildPreviewVariables(params: {
         durationMonths: String(contract.duration),
         endDate: formatDate(contract.endDate),
         endDateLong: formatLongDate(contract.endDate),
-        firstDueDate: formatDate(contract.installments[0]?.dueDate),
-        firstDueDateLong: formatLongDate(contract.installments[0]?.dueDate),
+        firstDueDate: formatDate(firstDueDate),
+        firstDueDateLong: formatLongDate(firstDueDate),
         downPaymentValue: formatCurrency(downPaymentValue),
         downPaymentsText: buildDownPaymentsText(downPayments),
         installmentDueDatesText: buildInstallmentDueDatesText(
-          downPayments[0]?.dueDate ?? contract.installments[0]?.dueDate ?? "",
+          downPayments[0]?.dueDate || firstDueDate || "",
           contract.paymentDay,
         ),
         remainingInstallmentsText: buildRemainingInstallmentsText(

@@ -13,15 +13,23 @@ function nextDay(value: string) {
   return toCivilDateKey(date)
 }
 
-export function multiDayDateValues(firstDate: string, totalDays: number, dates?: string[], spans?: number[]) {
+function suggestedDate(value: string, weekdaysOnly: boolean) {
+  const date = parseCivilDate(value)
+  if (!weekdaysOnly || !date) return value
+  while (date.getDay() === 0 || date.getDay() === 6) date.setDate(date.getDate() + 1)
+  return toCivilDateKey(date)
+}
+
+export function multiDayDateValues(firstDate: string, totalDays: number, dates?: string[], spans?: number[], weekdaysOnly = false) {
   const values = [firstDate]
   for (let index = 1; index < Math.max(1, Math.ceil(totalDays)); index += 1) {
     const previous = values[index - 1]
     const saved = dates?.[index]
     const span = spans?.[index - 1] ?? 1
     const nextDate = span > 1 && previous ? addCivilDaysKey(previous, span) : nextDay(previous)
-    const followedOriginal = dates?.[0] !== firstDate && saved === nextDay(dates?.[index - 1] ?? "")
-    values.push(saved && parseCivilDate(saved) && saved >= nextDate && !followedOriginal ? saved : nextDate)
+    const originalSuggestion = suggestedDate(nextDay(dates?.[index - 1] ?? ""), weekdaysOnly)
+    const followedOriginal = dates?.[0] !== firstDate && saved === originalSuggestion
+    values.push(saved && parseCivilDate(saved) && saved >= nextDate && !followedOriginal ? saved : suggestedDate(nextDate, weekdaysOnly))
   }
   return values
 }

@@ -142,8 +142,9 @@ const normalizeClientSearch = (value: string) =>
 const formatDate = (value: Date | string) =>
   formatCivilDate(value)
 
-const getFirstInstallmentDueDate = (installments?: Array<{ number: number; dueDate: string }>) => {
-  const firstInstallment = [...(installments ?? [])].sort((left, right) => left.number - right.number)[0]
+const getFirstInstallmentDueDate = (contract?: ContractRecord) => {
+  if (contract?.firstDueDate) return contract.firstDueDate.split("T")[0]
+  const firstInstallment = [...(contract?.installments ?? [])].sort((left, right) => left.number - right.number)[0]
   return firstInstallment?.dueDate ? String(firstInstallment.dueDate).split("T")[0] : ""
 }
 
@@ -537,7 +538,7 @@ export function ContractForm({
         : ""
   )
   const [firstDueDate, setFirstDueDate] = useState(
-    getFirstInstallmentDueDate(contract?.installments)
+    getFirstInstallmentDueDate(contract)
   )
   const [firstVisitDate, setFirstVisitDate] = useState(
     contract?.firstVisitDate ? String(contract.firstVisitDate).split("T")[0] : ""
@@ -725,7 +726,7 @@ export function ContractForm({
   const workingDocument = editorWorkingCopyRef.current?.templateId === selectedTemplateId
     ? editorWorkingCopyRef.current
     : null
-  const hasSavedDocument = Boolean(contract?.documentUrl && savedDocumentTemplateId === selectedTemplateId)
+  const hasSavedDocument = Boolean(isEditing && contract?.documentUrl && savedDocumentTemplateId === selectedTemplateId)
   const savedPaymentTerms = hasSavedDocument && draftBaseline
     ? paymentTermsKey(JSON.parse(draftBaseline).formData)
     : null
@@ -898,7 +899,7 @@ export function ContractForm({
           : "",
     )
     const persistedDownPayments = getContractDownPaymentsForForm(contract)
-    setFirstDueDate(persistedDownPayments.length > 0 ? "" : getFirstInstallmentDueDate(contract.installments))
+    setFirstDueDate(persistedDownPayments.length > 0 ? "" : getFirstInstallmentDueDate(contract))
     setFirstVisitDate(contract.firstVisitDate ? String(contract.firstVisitDate).split("T")[0] : "")
     setFirstVisitTime(contract.firstVisitTime || "08:00")
     setInstallmentsCountInput(String(contract.installmentsCount ?? 1))

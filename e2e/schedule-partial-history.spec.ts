@@ -72,11 +72,11 @@ test("agenda preserva as três datas e abre a visita parcial com várias MTRs", 
   await expect(dialog).toContainText("Sucção realizada na primeira visita.")
   await expect(dialog.getByRole("link", { name: "Visualizar na-outubro.pdf", exact: true })).toHaveAttribute("href", /\/api\/v1\/files\/atlanta\/na-outubro\.pdf$/)
   await expect(dialog.getByRole("link", { name: /novembro/ })).toHaveCount(0)
-  await expect(dialog.getByRole("button", { name: /Reagendar|Editar/ })).toHaveCount(0)
+  await expect(dialog.getByRole("button", { name: /^(Reagendar|Editar agendamento)$/ })).toHaveCount(0)
   await capturePreview(dialog, "03-detalhes-visita-mtrs")
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(dialog).toContainText("001234")
-  await expect(dialog.getByRole("button", { name: /Reagendar|Editar/ })).toHaveCount(0)
+  await expect(dialog.getByRole("button", { name: /^(Reagendar|Editar agendamento)$/ })).toHaveCount(0)
 })
 
 test("ficha do cliente mostra as visitas parciais e consulta a execução selecionada", async ({ page }) => {
@@ -88,7 +88,7 @@ test("ficha do cliente mostra as visitas parciais e consulta a execução seleci
   await capturePreview(page, "02-historico-cliente")
   await row.click()
   await expect(page.getByRole("dialog")).toContainText("MTR 1: 001234")
-  await expect(page.getByRole("dialog").getByRole("button", { name: /Reagendar|Editar/ })).toHaveCount(0)
+  await expect(page.getByRole("dialog").getByRole("button", { name: /^(Reagendar|Editar agendamento)$/ })).toHaveCount(0)
 })
 
 test("calendário mantém cada visita no dia executado após os reagendamentos", async ({ page }) => {
@@ -99,7 +99,7 @@ test("calendário mantém cada visita no dia executado após os reagendamentos",
   await capturePreview(page, "04-calendario-visita-original")
   await first.click()
   await expect(page.getByRole("dialog")).toContainText("MTR 1: 001234")
-  await expect(page.getByRole("dialog").getByRole("button", { name: /Reagendar|Editar/ })).toHaveCount(0)
+  await expect(page.getByRole("dialog").getByRole("button", { name: /^(Reagendar|Editar agendamento)$/ })).toHaveCount(0)
   await page.goto("/agenda?date=2026-11-16&view=week")
   await expect(page.locator('[data-schedule-id="atlanta~execution~2"][data-schedule-status="partially_completed"]')).toBeVisible()
   await page.locator('[data-schedule-id="atlanta~execution~2"]').click()

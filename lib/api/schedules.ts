@@ -69,6 +69,7 @@ export type ScheduleRecord = {
   multiDayIndex?: number
   multiDayTotal?: number
   remainingRecurringVisits?: Array<{ date: string; time: string; duration: number }>
+  legacyPlannedDates?: string[]
   visits?: ScheduleRecord[]
   individualVisit?: boolean
   canExtendLastVisit?: boolean
@@ -252,6 +253,9 @@ export async function getScheduleForEditing(schedule: ScheduleRecord) {
   const visits = data.visits?.filter((visit) => visit.status !== "cancelled")
     .sort((left, right) => Number(left.multiDayIndex) - Number(right.multiDayIndex))
   const first = visits?.[0]
+  if (first?.id === data.id && data.legacyPlannedDates?.length === Number(data.multiDayTotal)) {
+    return { ...data, multiDayDates: data.legacyPlannedDates, remainingRecurringVisits: undefined }
+  }
   if (!first || Number(first.multiDayIndex) !== 1 || visits.length !== Number(first.multiDayTotal)) {
     throw new Error("Não foi possível carregar todos os dias do atendimento. Atualize a agenda e tente novamente.")
   }

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 
 import { installApiMock, scheduleFixture } from "./support/api-mock"
 import { installAuthenticatedSession } from "./support/session"
@@ -6,38 +6,48 @@ import { installAuthenticatedSession } from "./support/session"
 test.beforeEach(async ({ page }) => {
   await installAuthenticatedSession(page)
   await installApiMock(page)
+})
+
+async function holdScheduleResponse(page: Page) {
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => { release = resolve })
   await page.route("**/api/v1/schedules", async (route) => {
     if (route.request().method() !== "GET") return route.fallback()
-    await new Promise((resolve) => setTimeout(resolve, 700))
+    await pending
     await route.fulfill({
       status: 200,
       contentType: "application/json; charset=utf-8",
       body: JSON.stringify({ success: true, data: [scheduleFixture] }),
     })
   })
-})
+  return release
+}
 
 for (const view of ["day", "week"] as const) {
   test(`exibe shimmer na timeline de ${view === "day" ? "dia" : "semana"} sem piscar o estado vazio`, async ({ page }) => {
-    await page.goto(`/agenda?date=${scheduleFixture.date}&view=${view}`)
+    const release = await holdScheduleResponse(page)
+    await page.goto(`/agenda?date=${scheduleFixture.date}&view=${view}`, { waitUntil: "domcontentloaded" })
 
     const loading = page.locator("[data-agenda-timeline-loading]")
     await expect(loading).toBeVisible()
     await expect(loading).toHaveAttribute("aria-label", "Carregando itens da agenda")
     await expect(page.getByText("Nenhum responsável com agendamento neste dia.", { exact: true })).toHaveCount(0)
 
+    release()
     await expect(loading).toHaveCount(0)
     await expect(page.locator(`[data-schedule-id="${scheduleFixture.id}"]`).first()).toBeVisible()
   })
 }
 
 test("exibe shimmer nos itens do mês enquanto os agendamentos carregam", async ({ page }) => {
-  await page.goto(`/agenda?date=${scheduleFixture.date}&view=month`)
+  const release = await holdScheduleResponse(page)
+  await page.goto(`/agenda?date=${scheduleFixture.date}&view=month`, { waitUntil: "domcontentloaded" })
 
   const loadingItems = page.locator("[data-agenda-month-loading]")
   await expect(loadingItems.first()).toBeVisible()
   await expect(loadingItems).toHaveCount(31)
 
+  release()
   await expect(loadingItems).toHaveCount(0)
   await expect(page.locator("button").filter({ hasText: String(Number(scheduleFixture.date.slice(8, 10))) }).first()).toBeVisible()
 })

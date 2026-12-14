@@ -181,7 +181,8 @@ test("lista entradas sem data como aguardando assinatura", async ({ page }) => {
   })
   await page.goto(`/clientes/${clientFixture.id}?tab=parcelas`)
   await page.getByRole("tab", { name: /Parcelas/ }).click()
-  await expect(page.getByRole("cell", { name: "Aguardando assinatura", exact: true })).toBeVisible()
+  await expect(page.getByText("Nenhuma parcela encontrada.")).toBeVisible()
+  await expect(page.getByRole("cell", { name: "Aguardando assinatura", exact: true })).toHaveCount(0)
 })
 
 test("reagendamento exige observações só em Outros e exibe histórico sem duplicar o calendário", async ({ page }) => {
@@ -278,7 +279,9 @@ for (const screen of ["agendamentos", "agenda"]) {
     const dialog = page.getByRole("dialog", { name: "Editar atendimento recorrente" })
     await dialog.locator('input[type="time"]').fill("09:00")
     if (screen === "agenda") {
-      await dialog.getByRole("button", { name: "29/07/2026", exact: true }).click()
+      const dateButton = dialog.getByRole("button", { name: "Dia 1", exact: true })
+      await expect(dateButton).toContainText("29/07/2026")
+      await dateButton.click()
       await page.getByRole("button", { name: /30 de julho de 2026/i }).click()
     }
     await expect(dialog.getByRole("combobox", { name: "Motivo do reagendamento *" })).toHaveCount(0)

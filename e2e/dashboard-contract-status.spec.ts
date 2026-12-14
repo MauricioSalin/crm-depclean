@@ -61,10 +61,12 @@ test("centraliza o gráfico e posiciona a legenda compacta abaixo sem cortes", a
     card.getByText("Assinados: 1%", { exact: true }),
     card.getByText("Vigentes: 92%", { exact: true }),
     card.getByText("Vencidos: 3%", { exact: true }),
+    card.getByText("Não Renovados: 0%", { exact: true }),
+    card.getByText("Processo Judicial: 0%", { exact: true }),
     card.getByText("Renovados: 1%", { exact: true }),
   ]
   const firstLegendItem = legendItems[0]
-  const lastLegendItem = legendItems[5]
+  const lastLegendItem = legendItems[legendItems.length - 1]
 
   await expect(heading).toBeVisible()
   await expect(chartSurface).toBeVisible()
@@ -92,6 +94,14 @@ test("centraliza o gráfico e posiciona a legenda compacta abaixo sem cortes", a
   expect(legendBoxes[2]!.x - (legendBoxes[1]!.x + legendBoxes[1]!.width)).toBeLessThanOrEqual(20)
   expect(legendBoxes[4]!.x - (legendBoxes[3]!.x + legendBoxes[3]!.width)).toBeLessThanOrEqual(20)
   expect(legendBoxes[5]!.x - (legendBoxes[4]!.x + legendBoxes[4]!.width)).toBeLessThanOrEqual(20)
+
+  for (const [index, box] of legendBoxes.entries()) {
+    expect(box!.x).toBeGreaterThanOrEqual(cardBox!.x)
+    expect(box!.x + box!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width)
+    if (index && box!.y === legendBoxes[index - 1]!.y) {
+      expect(box!.x - legendBoxes[index - 1]!.x - legendBoxes[index - 1]!.width).toBeLessThanOrEqual(20)
+    }
+  }
 
   await page.setViewportSize({ width: 1024, height: 900 })
   await expect(chartSurface).toBeVisible()

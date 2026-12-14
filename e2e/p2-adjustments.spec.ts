@@ -33,6 +33,7 @@ test("P2: conclui parcialmente com motivo e duas placas e apresenta duração re
   await page.route("**/api/v1/schedules**", async (route) => {
     const request = route.request()
     const pathname = new URL(request.url()).pathname
+    if (request.method() === "GET" && pathname.endsWith("/" + schedule.id)) return route.fulfill({ json: { success: true, data: schedule } })
     if (request.method() === "GET" && pathname.endsWith("/schedules")) return route.fulfill({ json: { success: true, data: [schedule] } })
     if (request.method() === "GET" && pathname.endsWith("/completion-employees")) return route.fulfill({ json: { success: true, data: [] } })
     if (request.method() === "PATCH" && pathname.endsWith("/complete")) {
@@ -89,17 +90,23 @@ test("P2: seção fixa permite data e horário por dia sem campos vazios", async
   await installAuthenticatedSession(page)
   await installApiMock(page)
   await page.route("**/api/v1/schedules**", async (route) => {
-    if (route.request().method() === "GET" && new URL(route.request().url()).pathname.endsWith("/schedules")) return route.fulfill({ json: { success: true, data: [{ ...scheduleFixture, date: "2026-11-06", time: "08:00", duration: 480, durationType: "days", durationValue: 1, multiDayGroupId: "group-p2", multiDayTotal: 3, multiDayIndex: 1, multiDayDates: ["2026-11-06", "2026-11-10", "2026-11-13"], multiDayTimes: ["08:00", "13:30", "09:00"] }] } })
+    const path = new URL(route.request().url()).pathname
+    const dates = ["2026-11-06", "2026-11-10", "2026-11-13"]
+    const times = ["08:00", "13:30", "09:00"]
+    const visits = dates.map((date, i) => ({ ...scheduleFixture, id: "group-p2-" + i, date, time: times[i], duration: 480,
+      durationType: "days", durationValue: 1, multiDayGroupId: "group-p2", multiDayTotal: 3, multiDayIndex: i + 1 }))
+    if (path.endsWith("/schedules")) return route.fulfill({ json: { success: true, data: [visits[0]] } })
+    if (path.endsWith("/" + visits[0].id)) return route.fulfill({ json: { success: true, data: { ...visits[0], visits } } })
     await route.fallback()
   })
   await page.goto("/agendamentos")
   await page.getByRole("button", { name: "Abrir ações do agendamento de Condomínio E2E" }).click()
   await page.getByRole("menuitem", { name: "Editar", exact: true }).click()
-  const section = page.getByRole("region", { name: "Dias adicionais do atendimento" })
+  const section = page.getByRole("region", { name: "Duração e datas do agendamento" })
   await expect(section).toBeVisible()
   await expect(section.getByText(/Datas do atendimento/)).toHaveCount(0)
   await expect(section.locator("details, summary")).toHaveCount(0)
-  await expect(section.getByText("Dia 1", { exact: true })).toHaveCount(0)
+  await expect(section.getByRole("button", { name: "Dia 1", exact: true })).toHaveText("06/11/2026")
   await expect(section.getByRole("button", { name: "Dia 2", exact: true })).toHaveText("10/11/2026")
   await expect(section.getByRole("button", { name: "Dia 3", exact: true })).toHaveText("13/11/2026")
   await expect(section.getByLabel("Horário do Dia 2")).toHaveValue("13:30")
@@ -189,7 +196,7 @@ test("P2: plano mantém o rascunho ao trocar de aba e dias dentro do item sem t�
 })
 
 for (const editChildDirectly of [false, true]) {
-  test(`P2: edita a referência do segundo dia ${editChildDirectly ? "diretamente" : "pela seção Dia 2"} sem pedir reagendamento`, async ({ page }) => {
+  test(`P2: ${editChildDirectly ? "reagenda somente o segundo dia com motivo" : "edita a referência do segundo dia no plano sem alterar o status"}`, async ({ page }) => {
     await installAuthenticatedSession(page)
     await installApiMock(page)
     const record = { ...scheduleFixture, date: editChildDirectly ? "2026-11-05" : "2026-11-03", time: "08:00", status: "scheduled", duration: 480, durationType: "days", durationValue: 1, multiDayGroupId: "reference-ui", multiDayIndex: editChildDirectly ? 2 : 1, multiDayTotal: 2,
@@ -199,6 +206,11 @@ for (const editChildDirectly of [false, true]) {
     await page.route("**/api/v1/schedules**", async (route) => {
       const request = route.request(), pathname = new URL(request.url()).pathname
       if (request.method() === "GET" && pathname.endsWith("/schedules")) return route.fulfill({ json: { success: true, data: [record] } })
+      if (request.method() === "GET" && pathname.endsWith("/" + record.id)) {
+        const visits = ["2026-11-03", "2026-11-05"].map((date, i) => ({ ...record, date, multiDayIndex: i + 1,
+          id: i + 1 === record.multiDayIndex ? record.id : "reference-peer-" + i }))
+        return route.fulfill({ json: { success: true, data: { ...record, visits } } })
+      }
       if (request.method() === "PATCH" && pathname.endsWith("/status")) statusUpdates++
       if (request.method() === "PATCH" && pathname.endsWith("/" + record.id)) {
         payload = request.postDataJSON()
@@ -208,16 +220,28 @@ for (const editChildDirectly of [false, true]) {
     })
     await page.goto("/agendamentos")
     await page.getByRole("button", { name: "Abrir ações do agendamento de Condomínio E2E" }).click()
-    await page.getByRole("menuitem", { name: "Editar", exact: true }).click()
+    if (editChildDirectly) {
+      await page.getByRole("menuitem", { name: "Visualizar", exact: true }).click()
+      await page.getByRole("button", { name: "Editar agendamento", exact: true }).click()
+      await page.getByRole("menuitem", { name: /Editar este dia/ }).click()
+    } else {
+      await page.getByRole("menuitem", { name: "Editar", exact: true }).click()
+    }
     const dialog = page.getByRole("dialog", { name: /Editar atendimento/ })
-    await dialog.getByRole("button", { name: editChildDirectly ? "05/11/2026" : "Dia 2", exact: true }).click()
+    await dialog.getByRole("button", { name: editChildDirectly ? "Dia 1" : "Dia 2", exact: true }).click()
     await page.getByRole("button", { name: /segunda-feira, 9 de novembro de 2026/i }).click()
     if (editChildDirectly) await dialog.locator('input[type="time"]').fill("13:30")
     else await dialog.getByLabel("Horário do Dia 2").fill("13:30")
     await dialog.getByRole("button", { name: "Salvar", exact: true }).click()
+    if (editChildDirectly) {
+      const confirmation = page.getByRole("dialog", { name: "Confirmar reagendamento", exact: true })
+      await confirmation.getByLabel("Motivo do reagendamento *", { exact: true }).click()
+      await page.getByRole("option", { name: "Chuva", exact: true }).click()
+      await confirmation.getByRole("button", { name: "Salvar reagendamento", exact: true }).click()
+    }
     await expect.poll(() => payload).not.toBeNull()
-    expect(payload!.rescheduleReason).toBeUndefined()
-    expect(statusUpdates).toBe(0)
+    expect(payload!.rescheduleReason).toBe(editChildDirectly ? "rain" : undefined)
+    if (!editChildDirectly) expect(statusUpdates).toBe(0)
     if (editChildDirectly) {
       expect(payload!.scheduledDate).toBe("2026-11-09")
       expect(payload!.scheduledTime).toBe("13:30")
@@ -241,6 +265,9 @@ test("P2: plano legado salvo mantém 12 e 18 ativos sem criar card fantasma no d
   await page.route("**/api/v1/schedules**", async route => {
     const request = route.request(), pathname = new URL(request.url()).pathname
     if (request.method() === "GET" && pathname.endsWith("/schedules")) return route.fulfill({ json: { success: true, data: records } })
+    if (request.method() === "GET" && pathname.endsWith("/legacy-plan")) {
+      return route.fulfill({ json: { success: true, data: { ...records[0], visits: records.filter(visit => visit.status !== "cancelled"), legacyPlannedDates: dates } } })
+    }
     if (request.method() === "PATCH" && pathname.endsWith("/legacy-plan")) {
       const payload = request.postDataJSON()
       expect(payload.multiDayDates).toEqual(dates)

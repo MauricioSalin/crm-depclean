@@ -395,7 +395,11 @@ export function SchedulingFormDialog({
       employeeIds: selection.employeeIds,
       date: schedule.date,
       time: schedule.time ?? "",
-      multiDayDates: schedule.remainingRecurringVisits?.map((visit) => visit.date) ?? schedule.multiDayDates,
+      multiDayDates: schedule.remainingRecurringVisits?.map((visit) => visit.date) ?? (schedule.multiDayDates?.length
+        ? schedule.multiDayDates
+        : !schedule.multiDayGroupId && durationFields.durationType === "days" && durationFields.duration > 1
+          ? multiDayDateValues(schedule.date, durationFields.duration, undefined, undefined, true)
+          : undefined),
       multiDayTimes: schedule.remainingRecurringVisits?.map((visit) => visit.time) ?? schedule.multiDayTimes,
       multiDayDurations: schedule.remainingRecurringVisits?.map((visit) => visit.duration) ?? schedule.multiDayDurations,
       durationType: Number(schedule.multiDayIndex) === 1 && Number(schedule.multiDayTotal) > 1 ? "days" : durationFields.durationType,

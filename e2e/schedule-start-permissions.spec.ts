@@ -85,7 +85,8 @@ test("editor inicia atendimento futuro de outro responsável", async ({ page }) 
   await expect(page.getByText("Atendimento indisponível nesta data", { exact: true })).toHaveCount(0)
   await page.getByRole("button", { name: "Iniciar atendimento", exact: true }).click()
 
-  await expect(page.getByRole("heading", { name: "Anexos do atendimento", exact: true })).toBeVisible()
+  await expect(page.getByText("Atendimento iniciado.", { exact: true })).toBeVisible()
+  await expect.poll(() => futureSchedule.status).toBe("in_progress")
 })
 
 test("técnico inicia atendimento de cliente inadimplente após visualizar o aviso", async ({ page }) => {
@@ -140,7 +141,8 @@ test("técnico inicia atendimento de cliente inadimplente após visualizar o avi
   await expect(startButton).toBeEnabled()
   await startButton.click()
 
-  await expect(page.getByRole("heading", { name: "Anexos do atendimento", exact: true })).toBeVisible()
+  await expect(page.getByText("Atendimento iniciado.", { exact: true })).toBeVisible()
+  await expect.poll(() => delinquentSchedule.status).toBe("in_progress")
 })
 
 test("técnico encerra a própria visita como não concluída com o motivo obrigatório", async ({ page }) => {

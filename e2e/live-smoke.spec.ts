@@ -24,6 +24,9 @@ test.describe("smoke read-only contra ambiente real", () => {
       await expect(page.locator("main")).toBeVisible()
     }
 
+    await page.goto("/financeiro")
+    await expect(page).toHaveURL(/\/relatorios\?tab=financial$/)
+    await expect(page.locator("main")).toBeVisible()
     expect(pageErrors).toEqual([])
   })
 })

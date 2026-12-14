@@ -147,7 +147,8 @@ export function ScheduleDetailsDialog({
     queryFn: () => getScheduleById(initialSchedule!.id),
     enabled: open && Boolean(initialSchedule?.id) && shouldLoadDetails,
   })
-  const groupSchedule = (shouldLoadDetails ? detailsQuery.data?.data : undefined) ?? initialSchedule
+  const fetchedSchedule = shouldLoadDetails ? detailsQuery.data?.data : undefined
+  const groupSchedule = fetchedSchedule?.id === initialSchedule?.id && fetchedSchedule ? fetchedSchedule : initialSchedule
   const selectedVisit = selectedDay?.parentId === initialSchedule?.id
     ? groupSchedule?.visits?.find((visit) => visit.id === selectedDay?.visitId) : undefined
   const isVisitContext = Boolean(selectedVisit) || (belongsToGroup && !canViewGroup)
@@ -332,7 +333,7 @@ export function ScheduleDetailsDialog({
   const totalMinutes = visits.reduce((total, visit) => total + visit.duration, 0)
   const groupRecords = isGroup ? visits : [schedule]
   const assignees = [...new Set(groupRecords.flatMap((visit) => [
-    ...visit.teams.map((team) => team.name), ...visit.additionalEmployees.map((employee) => employee.name),
+    ...(visit.teams ?? []).map((team) => team.name), ...(visit.additionalEmployees ?? []).map((employee) => employee.name),
   ]))]
   const detailStatus = isGroup && hasEveryVisit && visits.every((visit) => visit.status === "completed") ? "completed"
     : isGroup && hasEveryVisit && visits.some((visit) => ["in_progress", "completed", "partially_completed"].includes(visit.status)) ? "in_progress"

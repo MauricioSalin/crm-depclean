@@ -64,7 +64,13 @@ for (const variant of ["sectionsHtml", "sectionsText", "eightPages"]) {
     if (variable === "sectionsHtml") {
       const downloadPromise = page.waitForEvent("download")
       await page.getByRole("button", { name: "Testar PDF", exact: true }).click()
-      const download = await downloadPromise
+      const exportError = page.getByText("Erro ao gerar PDF", { exact: true })
+      const download = await Promise.race([
+        downloadPromise,
+        exportError.waitFor({ state: "visible", timeout: 0 }).then(async () => {
+          throw new Error(await exportError.locator("..").innerText())
+        }),
+      ])
       const pdf = await readFile((await download.path())!)
       expect(pdf.subarray(0, 4).toString()).toBe("%PDF")
       expect(pdf.byteLength).toBeGreaterThan(15_000)

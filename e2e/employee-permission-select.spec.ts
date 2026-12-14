@@ -196,6 +196,9 @@ test("configura serviços sem horário e mantém tipo e horário sem sobreposiç
   expect(timeBox!.x + timeBox!.width).toBeLessThanOrEqual(dialogBox!.x + dialogBox!.width)
 
   await expect(dialog.getByLabel("Ocultar horário na mensagem")).toHaveCount(0)
+  const allServices = dialog.locator("#rule-time-window-all")
+  await expect(allServices).toBeChecked()
+  await allServices.click()
   const servicesSelect = dialog.getByRole("combobox", { name: "Selecionar serviços sem horário específico" })
   await expect(servicesSelect).toBeVisible()
   const servicesTriggerBox = await servicesSelect.boundingBox()

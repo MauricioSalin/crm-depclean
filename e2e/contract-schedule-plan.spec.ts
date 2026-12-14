@@ -361,6 +361,8 @@ test("salva três dias de quinta a segunda sem bloquear pelo limite do sábado",
       contractServiceId: "contract-service-e2e",
       contractServiceIds: ["contract-service-e2e"],
       date: "2026-08-06",
+      multiDayDates: ["2026-08-06", "2026-08-07", "2026-08-10"],
+      multiDayTimes: ["08:00", "08:00", "08:00"],
       time: "08:00",
       durationValue: 3,
       durationType: "days",
@@ -405,6 +407,8 @@ test("libera hoje para linha sem responsável e permite excluí-la do plano", as
       contractServiceId: "contract-service-e2e",
       contractServiceIds: ["contract-service-e2e"],
       date: "2026-07-28",
+      multiDayDates: [],
+      multiDayTimes: [],
       time: "09:00",
       durationValue: 2,
       durationType: "hours",
@@ -430,13 +434,12 @@ test("atribui uma equipe a uma ocorrência do plano e persiste a escolha", async
 
   const assigneeDialog = page.getByRole("dialog", { name: "Editar Equipes e Funcionários" })
   const teamSelect = assigneeDialog.getByRole("combobox", { name: "Equipes do agendamento" })
-  const teamSelectBox = await teamSelect.boundingBox()
   await teamSelect.click()
-  expect(teamSelectBox).not.toBeNull()
   await expect.poll(async () => {
+    const teamSelectBox = await page.locator('[aria-label="Equipes do agendamento"]').boundingBox()
     const popoverBox = await page.locator('[data-slot="popover-content"]').boundingBox()
-    return popoverBox
-      ? Math.abs(popoverBox.width - teamSelectBox!.width) / teamSelectBox!.width
+    return popoverBox && teamSelectBox
+      ? Math.abs(popoverBox.width - teamSelectBox.width) / teamSelectBox.width
       : Number.POSITIVE_INFINITY
   }).toBeLessThanOrEqual(0.02)
   await page.getByRole("option", { name: teamFixture.name }).click()

@@ -22,6 +22,7 @@ test("edita a mesma parcela nos perfis do cliente e do contrato sem repetir o st
   let installmentPatch: Record<string, unknown> | null = null
   let contractState = {
     ...contractFixture,
+    status: "closed",
     installmentsCount: 1,
     installments: [{
       id: installmentId,
@@ -243,6 +244,7 @@ test("não oferece ações de parcela sem a permissão de editar contratos", asy
 
   const contractState = {
     ...contractFixture,
+    status: "closed",
     installmentsCount: 1,
     installments: [{
       id: "e2e-0001-inst-1",

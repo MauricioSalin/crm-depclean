@@ -128,19 +128,19 @@ test("ordena avulsos antes das equipes, diferencia os cabeçalhos e preenche a p
   const cancelledCard = page.getByRole("button", { name: new RegExp(cancelledSchedule.clientName) })
   const inProgressCard = page.getByRole("button", { name: new RegExp(inProgressSchedule.clientName) })
   await expect(emergencyCard).toHaveCSS("border-left-color", "rgb(220, 38, 38)")
-  await expect(emergencyCard).toHaveAttribute("style", /background-color: color-mix\(in srgb, .* 10%, white\)/)
-  await expect(teamCard).toHaveAttribute("style", /background-color: color-mix\(in srgb, .* 6%, white\)/)
-  await expect(teamCard).toHaveAttribute("style", /border-color: color-mix\(in srgb, .* 45%, white\)/)
+  await expect(emergencyCard).toHaveAttribute("style", /background-color: color-mix\(in srgb, .* 10%, white(?: 90%)?\)/)
+  await expect(teamCard).toHaveAttribute("style", /background-color: color-mix\(in srgb, .* 6%, white(?: 94%)?\)/)
+  await expect(teamCard).toHaveAttribute("style", /border-color: color-mix\(in srgb, .* 45%, white(?: 55%)?\)/)
   await expect(teamCard).toHaveCSS("opacity", "1")
   await expect(teamCard).toHaveCSS("filter", "none")
   await expect(emergencyCard).toHaveCSS("opacity", "1")
   await expect(cancelledCard).toHaveCSS("opacity", "1")
   await expect(cancelledCard).toHaveCSS("filter", "none")
-  await expect(cancelledCard).toHaveAttribute("style", /background-color: color-mix\(in srgb, .* 6%, white\)/)
-  await expect(cancelledCard).toHaveAttribute("style", /border-color: color-mix\(in srgb, .* 45%, white\)/)
+  await expect(cancelledCard).toHaveAttribute("style", /background-color: color-mix\(in srgb, .* 6%, white(?: 94%)?\)/)
+  await expect(cancelledCard).toHaveAttribute("style", /border-color: color-mix\(in srgb, .* 45%, white(?: 55%)?\)/)
   await expect(inProgressCard).toHaveAttribute(
     "style",
-    /background-color: color-mix\(in srgb, rgb\(237, 214, 107\) 10%, white\)/,
+    /background-color: color-mix\(in srgb, rgb\(237, 214, 107\) 10%, white(?: 90%)?\)/,
   )
   await expect(inProgressCard).toHaveCSS("border-top-color", "rgb(237, 214, 107)")
   await expect(inProgressCard).toHaveCSS("border-right-color", "rgb(237, 214, 107)")
@@ -224,13 +224,13 @@ for (const view of ["day", "week"] as const) {
     const card = page.locator('[data-schedule-id="schedule-not-completed"]')
     const completed = page.locator(`[data-schedule-id="${teamSchedule.id}"]`)
     await expect(card).toHaveAttribute("data-schedule-status", "not_completed")
-    await expect(card).toHaveAttribute("style", /background-color: color-mix\(in srgb, .* 6%, white\)/)
-    await expect(card).toHaveAttribute("style", /border-color: color-mix\(in srgb, .* 45%, white\)/)
+    await expect(card).toHaveAttribute("style", /background-color: color-mix\(in srgb, .* 6%, white(?: 94%)?\)/)
+    await expect(card).toHaveAttribute("style", /border-color: color-mix\(in srgb, .* 45%, white(?: 55%)?\)/)
     expect(await card.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(
       await completed.evaluate((node) => getComputedStyle(node).backgroundColor),
     )
     await expect(card.locator("p").first()).toHaveClass(/text-muted-foreground/)
-    await expect(page.locator('[data-schedule-id="schedule-open"]')).toHaveAttribute("style", /background-color: color-mix\(in srgb, .* 10%, white\)/)
+    await expect(page.locator('[data-schedule-id="schedule-open"]')).toHaveAttribute("style", /background-color: color-mix\(in srgb, .* 10%, white(?: 90%)?\)/)
     await card.hover()
     const tooltip = page.getByRole("tooltip")
     await expect(tooltip).toContainText("Status: Não concluído")

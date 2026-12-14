@@ -90,13 +90,12 @@ test("permite rolar selects, selects pesquisáveis e multiselects no mobile", as
   await page.getByRole("button", { name: "Novo Agendamento" }).click()
   const scheduleDialog = page.getByRole("dialog")
   const servicesCombobox = page.getByRole("combobox").filter({ hasText: "Buscar e adicionar serviços" })
-  const servicesComboboxBox = await servicesCombobox.boundingBox()
   await servicesCombobox.click()
-  expect(servicesComboboxBox).not.toBeNull()
   await expect.poll(async () => {
+    const servicesComboboxBox = await page.locator('button[role="combobox"]').filter({ hasText: "Buscar e adicionar serviços" }).boundingBox()
     const servicesPopoverBox = await page.locator('[data-slot="popover-content"]').boundingBox()
-    return servicesPopoverBox
-      ? Math.abs(servicesPopoverBox.width - servicesComboboxBox!.width) / servicesComboboxBox!.width
+    return servicesPopoverBox && servicesComboboxBox
+      ? Math.abs(servicesPopoverBox.width - servicesComboboxBox.width) / servicesComboboxBox.width
       : Number.POSITIVE_INFINITY
   }).toBeLessThanOrEqual(0.02)
   const dialogPopoverList = page.locator('[data-slot="command-list"]')

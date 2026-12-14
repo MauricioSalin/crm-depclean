@@ -43,7 +43,7 @@ test(`emergencial exige contrato do cliente, inclui vencido e persiste na ediç�
   await form.getByText("Serviços *", { exact: true }).locator("..").getByRole("combobox").click()
   await page.getByRole("option", { name: serviceFixture.name, exact: true }).click()
   await page.keyboard.press("Escape")
-  await form.getByRole("button", { name: /Selecionar data|\d{2}\/\d{2}\/\d{4}/ }).click()
+  await form.getByRole("button", { name: "Dia 1", exact: true }).click()
   await page.getByRole("button", { name: /29 de julho de 2026/i }).click()
   await form.locator('input[type="time"]').fill("14:00")
   await form.getByRole("checkbox", { name: "Agendamento emergencial", exact: true }).check()

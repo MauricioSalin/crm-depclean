@@ -111,6 +111,7 @@ export type ContractRecord = {
   downPayments: ContractDownPaymentRecord[]
   duration: number
   creationDate: string
+  firstDueDate?: string
   startDate?: string
   endDate?: string
   firstVisitDate: string

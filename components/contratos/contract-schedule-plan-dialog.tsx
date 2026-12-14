@@ -92,6 +92,10 @@ const isWeekendDateKey = (dateKey: string) => {
   return weekday === 0 || weekday === 6
 }
 
+function plannedDates(item: ScheduleRecord, firstDate = item.date) {
+  return multiDayDateValues(firstDate, Number(item.durationValue), item.multiDayDates, undefined, true)
+}
+
 const toPayload = (items: ScheduleRecord[]) => ({
   items: items.map((item) => ({
     id: item.id,
@@ -100,7 +104,7 @@ const toPayload = (items: ScheduleRecord[]) => ({
     existingExecutionId: item.existingExecutionId,
     contractServiceId: item.contractServiceId ?? "",
     contractServiceIds: item.contractServiceIds,
-    multiDayDates: !item.existingExecutionId && item.durationType === "days" && Number(item.durationValue) > 1 ? multiDayDateValues(item.date, Number(item.durationValue), item.multiDayDates) : [],
+    multiDayDates: !item.existingExecutionId && item.durationType === "days" && Number(item.durationValue) > 1 ? plannedDates(item) : [],
     multiDayTimes: !item.existingExecutionId && item.durationType === "days" && Number(item.durationValue) > 1 ? multiDayTimeValues(item.time, Number(item.durationValue), item.multiDayTimes) : [],
     date: item.date,
     time: item.time,
@@ -223,7 +227,7 @@ export function ContractSchedulePlanDialog({
         employeeIds,
         date: item.date,
         time: item.time,
-        multiDayDates: item.durationType === "days" && Number(item.durationValue) > 1 ? multiDayDateValues(item.date, Number(item.durationValue), item.multiDayDates) : undefined,
+        multiDayDates: item.durationType === "days" && Number(item.durationValue) > 1 ? plannedDates(item) : undefined,
         multiDayTimes: item.durationType === "days" && Number(item.durationValue) > 1 ? multiDayTimeValues(item.time, Number(item.durationValue), item.multiDayTimes) : undefined,
         duration: Number(item.durationValue ?? 1),
         durationType: item.durationType ?? "hours",
@@ -285,7 +289,7 @@ export function ContractSchedulePlanDialog({
       serviceTypes,
       date,
       time: item.time || "08:00",
-      multiDayDates: item.durationType === "days" ? multiDayDateValues(date, Number(item.durationValue), item.multiDayDates) : undefined,
+      multiDayDates: item.durationType === "days" ? plannedDates(item, date) : undefined,
       multiDayTimes: item.durationType === "days" ? multiDayTimeValues(item.time, Number(item.durationValue), item.multiDayTimes) : undefined,
       durationMinutes: durationToMinutes(Number(item.durationValue ?? 1), item.durationType ?? "hours"),
       durationType: item.durationType,
@@ -457,7 +461,7 @@ export function ContractSchedulePlanDialog({
   const editingDisabled = busy || isPublished
   const hasIncompleteItems = items.some((item) => !item.date || !item.time ||
     (!item.existingExecutionId && item.executionEndDate !== undefined && (!item.executionEndDate || !item.executionEndTime)) ||
-    (!item.existingExecutionId && item.durationType === "days" && Number(item.durationValue) > 1 && multiDayDateValues(item.date, Number(item.durationValue), item.multiDayDates).some((date, index, dates) => !date || (index > 0 && date <= dates[index - 1]))))
+    (!item.existingExecutionId && item.durationType === "days" && Number(item.durationValue) > 1 && plannedDates(item).some((date, index, dates) => !date || (index > 0 && date <= dates[index - 1]))))
 
   const getLinkedContractServices = (schedule: ScheduleRecord) => {
     const ids = new Set([schedule.serviceTypeId, ...schedule.serviceTypeIds, ...(schedule.serviceItems ?? []).map((service) => service.serviceTypeId)])
@@ -795,7 +799,7 @@ export function ContractSchedulePlanDialog({
                         </TableCell>
                       </TableRow>
                       {item.durationType === "days" && Number(item.durationValue) > 1 ? <TableRow data-schedule-extra-days={item.id} className="hover:bg-transparent"><TableCell colSpan={7} className="px-0 pb-3 pt-0">
-                        <MultiDayDateFields firstDate={item.date} firstTime={item.time} times={item.multiDayTimes} onTimesChange={(multiDayTimes) => updateItem(item.id, { multiDayTimes })} totalDays={Number(item.durationValue)} dates={item.multiDayDates}
+                        <MultiDayDateFields firstDate={item.date} firstTime={item.time} times={item.multiDayTimes} onTimesChange={(multiDayTimes) => updateItem(item.id, { multiDayTimes })} totalDays={Number(item.durationValue)} dates={plannedDates(item)}
                           onChange={(multiDayDates) => updateItem(item.id, { multiDayDates })} disabled={editingDisabled} maxDate={planEndDate} />
                       </TableCell></TableRow> : null}</Fragment>
                     )

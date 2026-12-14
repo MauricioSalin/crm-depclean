@@ -465,7 +465,7 @@ test("conclui o atendimento com motorista opcional, ajudantes e observações", 
   await expect(attachmentsDialog).toHaveCSS("height", "640px")
   await expect(page.getByText("Adicione NAs e evidências da execução. Cada arquivo é salvo no agendamento assim que for anexado.")).toBeVisible()
   await expect(page.getByText("NAs e evidências", { exact: true })).toBeVisible()
-  await expect(page.getByText("Aceita fotos, PDF, Word e planilhas de até 30 MB. Cada arquivo é salvo imediatamente.")).toBeVisible()
+  await expect(page.getByText("Aceita fotos, vídeos MP4, MOV e WebM, PDF, Word e planilhas de até 30 MB. Cada arquivo é salvo imediatamente.")).toBeVisible()
   await expect(page.getByText(/concluir o atendimento somente no último dia/i)).toHaveCount(0)
   await expect(page.getByRole("link", { name: "Visualizar na-remover.pdf" })).toBeVisible()
   await expect(page.getByText("Abrir", { exact: true })).toHaveCount(0)

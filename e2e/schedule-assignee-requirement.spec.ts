@@ -34,7 +34,7 @@ for (const path of ["/agenda", "/agendamentos"]) {
     await page.getByRole("option", { name: serviceFixture.name, exact: true }).click()
     await page.keyboard.press("Escape")
     await dialog.getByText("Equipes", { exact: true }).locator("..").getByRole("button").click()
-    await dialog.getByRole("button", { name: /Selecionar data|\d{2}\/\d{2}\/\d{4}/ }).click()
+    await dialog.getByRole("button", { name: "Dia 1", exact: true }).click()
     await page.getByRole("button", { name: /29 de julho de 2026/i }).click()
     await dialog.locator('input[type="time"]').fill("08:00")
     await dialog.getByRole("button", { name: "Agendar", exact: true }).click()
