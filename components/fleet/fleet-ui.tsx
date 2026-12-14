@@ -11,6 +11,7 @@ import {
 } from "react"
 import { useQuery } from "@tanstack/react-query"
 import dynamic from "next/dynamic"
+import Image from "next/image"
 import {
   FileText,
   Loader2,
@@ -401,17 +402,18 @@ export function VehicleCard({
   telemetryLoading?: boolean
 }) {
   const t = vehicle.telemetry
+  const banner = vehicle.details.photo ? undefined : vehicleVisualUrl(vehicle, type, "profile")
   return (
-    <Card className="gap-0 overflow-hidden py-0 transition-shadow hover:shadow-md">
+    <Card className="gap-0 overflow-hidden border-0 py-0 shadow-sm">
       <button
+        type="button"
+        aria-label={`Abrir ficha do veículo ${vehicle.plate}`}
         onClick={onOpen}
-        className="relative flex h-40 w-full cursor-pointer items-center justify-center bg-gradient-to-br from-primary/5 via-secondary to-muted/50 text-left"
+        className="relative flex aspect-[3/1] w-full cursor-pointer items-center justify-center overflow-hidden focus-visible:outline-primary focus-visible:-outline-offset-2"
       >
-        {vehicle.details.photo ? (
-          <FleetFile file={vehicle.details.photo} photo />
-        ) : (
-          <FleetVehicleImage vehicle={vehicle} typeName={type} className="h-36 w-56" />
-        )}
+        <Image src={banner ?? "/frotas/official-v2/vehicle-profile-background.webp"} alt="" fill sizes="(min-width: 1536px) 25vw, (min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover" />
+        {vehicle.details.photo ? <span className="relative flex h-full w-full items-center justify-center [&_img]:object-contain"><FleetFile file={vehicle.details.photo} photo /></span>
+          : !banner && <FleetVehicleImage vehicle={vehicle} typeName={type} className="h-4/5 w-1/2" />}
         <div className="absolute left-4 top-4">
           <FleetStatus status={vehicle.activeTrip ? "active" : "available"} />
         </div>
@@ -424,7 +426,7 @@ export function VehicleCard({
             {vehicle.year ? ` · ${vehicle.year}` : ""}
           </p>
         </button>
-        <div className="grid grid-cols-2 gap-3 border-y py-3 text-xs">
+        <div className="grid grid-cols-2 gap-3 text-xs">
           <div className="space-y-1">
             <span className="text-muted-foreground">Quilometragem</span>
             <div className="font-semibold">{telemetryLoading ? <Skeleton className="h-4 w-20" aria-label="Carregando quilometragem" /> : fleetKm(t?.odometer)}</div>

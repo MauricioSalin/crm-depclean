@@ -32,7 +32,16 @@ function TableSkeleton({ columns = 5 }: { columns?: number }) {
 
 function VehicleCardsSkeleton({ count = 6 }: { count?: number }) {
   return <div aria-hidden="true" className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" data-skeleton-layout="vehicles">
-    {Array.from({ length: count }, (_, i) => <Card key={i} className="gap-0 overflow-hidden py-0"><Skeleton className="h-40 w-full rounded-none" /><div className="space-y-4 p-4"><Skeleton className="h-6 w-28" /><Skeleton className="h-4 w-3/4" /><div className="grid grid-cols-2 gap-3 border-y py-3">{[0, 1].map(j => <div key={j} className="space-y-2"><Skeleton className="h-3 w-20" /><Skeleton className="h-4 w-24" /></div>)}</div><Skeleton className="h-4 w-2/3" /></div></Card>)}
+    {Array.from({ length: count }, (_, i) => (
+      <Card key={i} className="gap-0 overflow-hidden border-0 py-0 shadow-sm">
+        <Skeleton className="aspect-[3/1] w-full rounded-none" />
+        <CardContent className="space-y-4 p-4">
+          <div className="space-y-1"><Skeleton className="h-6 w-28" /><Skeleton className="h-4 w-3/4" /></div>
+          <div className="grid grid-cols-2 gap-3">{[0, 1].map(j => <div key={j} className="space-y-1"><Skeleton className="h-3 w-20" /><Skeleton className="h-4 w-24" /></div>)}</div>
+          <Skeleton className="h-4 w-2/3" />
+        </CardContent>
+      </Card>
+    ))}
   </div>
 }
 
