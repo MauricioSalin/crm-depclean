@@ -492,7 +492,9 @@ export function ContractForm({
 
   const [editorView, setEditorView] = useState<"editor" | "preview">("editor")
   const [importedDocxFile, setImportedDocxFile] = useState<File | null>(null)
-  const editorWorkingCopyRef = useRef<{ file: File; templateId: string } | null>(null)
+  const editorWorkingCopyRef = useRef<{ file: File; templateId: string; paymentTerms: string } | null>(null)
+  const editorPaymentTermsRef = useRef("")
+  const [pendingDocumentRefresh, setPendingDocumentRefresh] = useState<(() => void) | null>(null)
   const [importNoticeOpen, setImportNoticeOpen] = useState(false)
   const [importNoticeText, setImportNoticeText] = useState<string>("")
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false)
@@ -709,6 +711,27 @@ export function ContractForm({
     () => JSON.stringify({ clientId: selectedClientId, formData: fillingDraftFormData }),
     [fillingDraftFormData, selectedClientId],
   )
+  const paymentTermsKey = (data: typeof fillingDraftFormData) => JSON.stringify([
+    data.contractValue,
+    Number(data.installmentsCountInput),
+    Number(data.dueDayInput),
+    data.firstDueDate,
+    data.downPayments.map(({ value, dueDate }) => [value, dueDate]),
+  ])
+  const paymentTerms = paymentTermsKey(fillingDraftFormData)
+  const savedDocumentTemplateId = contract?.documentTemplateId
+    || (contract?.internalStatus === "filling" ? contract.formDraft?.selectedTemplateId : undefined)
+    || contract?.templateId
+  const workingDocument = editorWorkingCopyRef.current?.templateId === selectedTemplateId
+    ? editorWorkingCopyRef.current
+    : null
+  const hasSavedDocument = Boolean(contract?.documentUrl && savedDocumentTemplateId === selectedTemplateId)
+  const savedPaymentTerms = hasSavedDocument && draftBaseline
+    ? paymentTermsKey(JSON.parse(draftBaseline).formData)
+    : null
+  const documentPaymentTerms = workingDocument?.paymentTerms ?? savedPaymentTerms
+  const paymentTermsChanged = documentPaymentTerms !== null && documentPaymentTerms !== paymentTerms
+  const requiresDocumentSave = paymentTermsChanged || (savedPaymentTerms !== null && savedPaymentTerms !== paymentTerms)
   draftSnapshotRef.current = draftSnapshot
   const hasUnsavedChanges = Boolean(draftBaseline) && (draftSnapshot !== draftBaseline || editorDirty)
   const editingService = services.find(s => s.id === editingServiceId)
@@ -1473,6 +1496,10 @@ export function ContractForm({
   })
 
   const saveFillingDraft = async (navigateAfterSave = true, documentFile?: File) => {
+    if (!documentFile && requiresDocumentSave) {
+      toast.error("Avance para revisar o documento com os novos valores antes de salvar.")
+      return false
+    }
     if (!selectedClientId) {
       toast.error("Selecione um cliente antes de salvar como Em preenchimento.")
       return false
@@ -1528,11 +1555,8 @@ export function ContractForm({
   }
 
   const loadSavedContractDocument = async () => {
-    if (editorWorkingCopyRef.current?.templateId === selectedTemplateId) return editorWorkingCopyRef.current.file
-    const savedTemplateId = contract?.internalStatus === "filling"
-      ? contract.documentTemplateId || contract.formDraft?.selectedTemplateId || contract.templateId
-      : contract?.documentTemplateId || contract?.templateId
-    if (!contract?.documentUrl || savedTemplateId !== selectedTemplateId) return null
+    if (workingDocument) return workingDocument.file
+    if (!contract?.documentUrl || !hasSavedDocument) return null
 
     const response = await fetch(buildApiFileUrl(contract.documentUrl), { cache: "no-store" })
     if (!response.ok) {
@@ -1546,10 +1570,24 @@ export function ContractForm({
     )
   }
 
+  const openContractDocument = async () => {
+    const showDocument = (file: File | null) => {
+      editorPaymentTermsRef.current = paymentTerms
+      setImportedDocxFile(file)
+      setEditorView("editor")
+      setStep("editor")
+    }
+    if (paymentTermsChanged) {
+      setPendingDocumentRefresh(() => () => showDocument(null))
+      return
+    }
+    showDocument(await loadSavedContractDocument())
+  }
+
   const returnToContractForm = async () => {
     try {
       const file = await docxEditorRef.current?.saveToFile()
-      if (file) editorWorkingCopyRef.current = { file, templateId: selectedTemplateId }
+      if (file) editorWorkingCopyRef.current = { file, templateId: selectedTemplateId, paymentTerms: editorPaymentTermsRef.current }
       setStep("form")
     } catch {
       toast.error("Não foi possível preservar a edição ao voltar ao formulário.")
@@ -1951,7 +1989,7 @@ export function ContractForm({
       isFinalizingCreate
     ) return
 
-    if (isEditing && submitIntent === "save" && contract?.internalStatus === "filling") {
+    if (isEditing && submitIntent === "save" && !requiresDocumentSave && contract?.internalStatus === "filling") {
       await saveFillingDraft()
       return
     }
@@ -2066,7 +2104,7 @@ export function ContractForm({
         : undefined,
     )
 
-    if (isEditing && submitIntent === "save") {
+    if (isEditing && submitIntent === "save" && !requiresDocumentSave) {
       if (!contractId) return
       const toastId = toast.loading("Salvando alterações do contrato...")
       try {
@@ -2100,9 +2138,7 @@ export function ContractForm({
           createdAt: contract?.createdAt ? new Date(contract.createdAt) : new Date(),
         })
         setDraftPreview({ ...preview.data, contractNumber })
-        setImportedDocxFile(await loadSavedContractDocument())
-        setEditorView("editor")
-        setStep("editor")
+        await openContractDocument()
         toast.success("Prévia do contrato pronta para edição.", { id: toastId })
       } catch (error) {
         toast.error(getApiErrorMessage(error, "Não foi possível gerar a prévia do contrato."), { id: toastId })
@@ -2137,9 +2173,7 @@ export function ContractForm({
         createdAt: new Date(reservation.data.createdAt || createdAt),
       })
       setDraftPreview(preview.data)
-      setImportedDocxFile(await loadSavedContractDocument())
-      setEditorView("editor")
-      setStep("editor")
+      await openContractDocument()
       toast.success("Prévia do contrato pronta.", { id: toastId })
     } catch (error) {
       toast.error(getApiErrorMessage(error, "Não foi possível gerar a prévia do contrato."), { id: toastId })
@@ -2234,6 +2268,25 @@ export function ContractForm({
     }
   }
 
+  const refreshDocumentDialog = (
+    <AlertDialog open={pendingDocumentRefresh !== null} onOpenChange={(open) => {
+      if (!open) setPendingDocumentRefresh(null)
+    }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Gerar documento com os dados atuais?</AlertDialogTitle>
+          <AlertDialogDescription>
+            A nova prévia usa o modelo selecionado e os dados do formulário. Revise o texto e reaplique as edições manuais que quiser manter. O arquivo salvo só será substituído quando você salvar o novo documento.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Voltar</AlertDialogCancel>
+          <AlertDialogAction onClick={() => pendingDocumentRefresh?.()}>Gerar nova prévia</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+
   const leaveGuardDialog = (
     <AlertDialog open={leaveDialogOpen} onOpenChange={(open) => {
       if (fillingDraftMutation.isPending) return
@@ -2310,6 +2363,15 @@ export function ContractForm({
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 Voltar ao formulário
               </Button>
+              {importedDocxFile ? (
+                <Button type="button" variant="outline" onClick={() => setPendingDocumentRefresh(() => () => {
+                  editorPaymentTermsRef.current = paymentTerms
+                  setImportedDocxFile(null)
+                  setEditorView("editor")
+                })}>
+                  Gerar pelo modelo
+                </Button>
+              ) : null}
               {(!isEditing || contract?.internalStatus === "filling") ? (
                 <Button
                   type="button"
@@ -2433,6 +2495,7 @@ export function ContractForm({
           </AlertDialogContent>
         </AlertDialog>
         {leaveGuardDialog}
+        {refreshDocumentDialog}
       </div>
     )
   }
@@ -3612,6 +3675,7 @@ export function ContractForm({
         }}
       />
       {leaveGuardDialog}
+        {refreshDocumentDialog}
 
       <Dialog open={clausesDialogOpen && Boolean(clausesEditingService)} onOpenChange={(open) => {
         if (open) {
