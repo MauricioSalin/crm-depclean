@@ -17,7 +17,7 @@ export function resolveApiBaseUrl() {
   }
 
   const localApiUrl = new URL(window.location.origin)
-  localApiUrl.port = "3333"
+  localApiUrl.port = new URL(configuredApiBaseUrl).port || "3333"
   localApiUrl.pathname = "/api/v1"
   localApiUrl.search = ""
   localApiUrl.hash = ""

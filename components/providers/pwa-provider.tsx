@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
+import { usePathname } from "next/navigation"
+import { pwaConfig, portalFromUrl, currentPwaConfig, pwaRegistration, type PwaPortal } from "@/lib/pwa"
 import { Bell } from "lucide-react"
 import { toast } from "sonner"
 
@@ -21,15 +23,20 @@ import {
   type PushSubscriptionPayload,
 } from "@/lib/api/notifications"
 import { getStoredAccessToken, getStoredUser } from "@/lib/auth/session"
+import { fleetWrite } from "@/lib/api/fleet"
 
 export function PwaProvider() {
   const queryClient = useQueryClient()
+  const pathname = usePathname()
+  const [portal, setPortal] = useState<PwaPortal>("crm")
   const isSyncingRef = useRef(false)
   const markedFromPushRef = useRef(new Set<string>())
   const [publicKey, setPublicKey] = useState("")
   const [showPrompt, setShowPrompt] = useState(false)
   const [dismissedThisSession, setDismissedThisSession] = useState(false)
   const [isEnabling, setIsEnabling] = useState(false)
+
+  useEffect(() => { setShowPrompt(false); setDismissedThisSession(false) }, [portal])
 
   useEffect(() => {
     if (typeof window === "undefined") return
@@ -56,24 +63,33 @@ export function PwaProvider() {
   }, [])
 
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) return
-    if (!window.isSecureContext) return
-
-    const registerServiceWorker = () => {
-      void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => undefined)
+    const selectPortal = (next: PwaPortal) => {
+      const config = pwaConfig(next)
+      document.documentElement.dataset.depcleanPortal = next
+      setPortal(next)
+      let manifest = document.head.querySelector<HTMLLinkElement>('link[data-depclean-manifest]')
+      if (!manifest) {
+        manifest = document.createElement("link")
+        manifest.rel = "manifest"
+        manifest.dataset.depcleanManifest = "true"
+        document.head.appendChild(manifest)
+      }
+      manifest.href = config.manifest
+      let title = document.head.querySelector<HTMLMetaElement>('meta[data-depclean-app-title]')
+      if (!title) {
+        title = document.createElement("meta")
+        title.name = "apple-mobile-web-app-title"
+        title.dataset.depcleanAppTitle = "true"
+        document.head.appendChild(title)
+      }
+      title.content = config.name
+      if ("serviceWorker" in navigator && window.isSecureContext) void pwaRegistration().catch(() => undefined)
     }
-
-    if (document.readyState === "complete") {
-      registerServiceWorker()
-      return
-    }
-
-    window.addEventListener("load", registerServiceWorker, { once: true })
-
-    return () => {
-      window.removeEventListener("load", registerServiceWorker)
-    }
-  }, [])
+    selectPortal(portalFromUrl(new URL(window.location.href)))
+    const handlePortal = (event: Event) => selectPortal((event as CustomEvent).detail.portal === "frotas" ? "frotas" : "crm")
+    window.addEventListener("depclean:portal", handlePortal)
+    return () => window.removeEventListener("depclean:portal", handlePortal)
+  }, [pathname])
 
   useEffect(() => {
     const markClickedNotificationAsRead = async (notificationId: string | null | undefined) => {
@@ -84,8 +100,13 @@ export function PwaProvider() {
       markedFromPushRef.current.add(notificationId)
 
       try {
-        await markNotificationAsRead(notificationId)
-        await queryClient.invalidateQueries({ queryKey: ["notifications"] })
+        if (currentPwaConfig().portal === "frotas" || notificationId.startsWith("event-")) {
+          await fleetWrite("patch", `notifications/${encodeURIComponent(notificationId)}/read`)
+          await queryClient.invalidateQueries({ queryKey: ["fleet"] })
+        } else {
+          await markNotificationAsRead(notificationId)
+          await queryClient.invalidateQueries({ queryKey: ["notifications"] })
+        }
       } catch {
         markedFromPushRef.current.delete(notificationId)
       }
@@ -103,6 +124,7 @@ export function PwaProvider() {
 
     const handleServiceWorkerMessage = (event: MessageEvent) => {
       if (event.data?.type !== "DEPCLEAN_PUSH_NOTIFICATION_CLICKED") return
+      if (event.data.portal && event.data.portal !== currentPwaConfig().portal) return
       void markClickedNotificationAsRead(event.data.notificationId)
     }
 
@@ -156,7 +178,7 @@ export function PwaProvider() {
     return () => {
       window.removeEventListener("depclean:session", syncPush)
     }
-  }, [dismissedThisSession])
+  }, [dismissedThisSession, portal])
 
   useEffect(() => {
     const requestPushPrompt = async () => {
@@ -290,7 +312,7 @@ async function enablePush(publicKey: string) {
 }
 
 async function subscribeCurrentBrowser(publicKey: string) {
-  const registration = await navigator.serviceWorker.ready
+  const registration = await pwaRegistration()
   let subscription = await registration.pushManager.getSubscription()
   const hadSubscription = Boolean(subscription)
 
@@ -303,22 +325,22 @@ async function subscribeCurrentBrowser(publicKey: string) {
 
   const payload = toPushSubscriptionPayload(subscription)
   if (payload) {
-    await savePushSubscription(payload)
+    await savePushSubscription({ ...payload, portal: currentPwaConfig().portal })
   }
 
   return !hadSubscription
 }
 
 async function showWelcomeNotification() {
-  const registration = await navigator.serviceWorker.ready
+  const registration = await pwaRegistration()
 
   await registration.showNotification("Notificações ativadas", {
     body: "Você autorizou receber notificações em push nesse dispositivo. Tenha um ótimo dia de trabalho!",
     icon: "/pwa-icon-192.png",
     badge: "/pwa-maskable-192.png",
-    tag: "depclean-push-welcome",
+    tag: `depclean-${currentPwaConfig().portal}-push-welcome`,
     data: {
-      url: "/notificacoes",
+      url: currentPwaConfig().notifications,
     },
   })
 }

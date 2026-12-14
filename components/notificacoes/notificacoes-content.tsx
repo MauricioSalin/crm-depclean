@@ -25,10 +25,8 @@ import {
   Trash2,
   MessageCircle,
 } from "lucide-react"
-import type { NotificationType, NotificationChannel } from "@/lib/types"
-import type { NotificationRecord } from "@/lib/api/notifications"
 
-const NOTIFICATION_TYPES: { value: NotificationType; label: string; icon: typeof Bell }[] = [
+const NOTIFICATION_TYPES: { value: string; label: string; icon: typeof Bell }[] = [
   { value: "new_schedule", label: "Novo Agendamento", icon: Calendar },
   { value: "schedule_assigned", label: "Agendamento Atribuído", icon: Calendar },
   { value: "schedule_unassigned", label: "Removido do Agendamento", icon: AlertTriangle },
@@ -46,12 +44,15 @@ const NOTIFICATION_TYPES: { value: NotificationType; label: string; icon: typeof
   { value: "schedule_reminder", label: "Lembrete de Agendamento", icon: Clock },
 ]
 
-const CHANNELS: { value: NotificationChannel; label: string; icon: typeof Bell }[] = [
+const CHANNELS: { value: string; label: string; icon: typeof Bell }[] = [
   { value: "system", label: "Sistema", icon: Bell },
   { value: "whatsapp", label: "WhatsApp", icon: MessageCircle },
+  { value: "push", label: "Push", icon: Bell },
 ]
 
-export function NotificacoesContent({
+export type NotificationListItem = { id: string; type: string; title: string; message: string; channels: string[]; sentAt: string; isRead: boolean }
+
+export function NotificacoesContent<T extends NotificationListItem>({
   notificationsList,
   onMarkAsRead,
   onMarkAsUnread,
@@ -59,21 +60,21 @@ export function NotificacoesContent({
   onOpenNotification,
   isLoading = false,
 }: {
-  notificationsList: NotificationRecord[]
+  notificationsList: T[]
   onMarkAsRead: (id: string) => void
   onMarkAsUnread: (id: string) => void
   onDelete: (id: string) => void
-  onOpenNotification: (notification: NotificationRecord) => void
+  onOpenNotification: (notification: T) => void
   isLoading?: boolean
 }) {
 
-  const getNotificationIcon = (type: NotificationType) => {
+  const getNotificationIcon = (type: string) => {
     const typeConfig = NOTIFICATION_TYPES.find(t => t.value === type)
     const Icon = typeConfig?.icon || Bell
     return <Icon className="h-5 w-5" />
   }
 
-  const getNotificationColor = (type: NotificationType) => {
+  const getNotificationColor = (type: string) => {
     switch (type) {
       case "emergency":
         return "text-red-500 bg-red-50"
@@ -110,10 +111,10 @@ export function NotificacoesContent({
               <CardContent className="p-4">
                 <div className="flex items-start gap-4">
                   <Skeleton className="h-10 w-10 rounded-full" />
-                  <div className="flex-1 space-y-3">
+                  <div className="min-w-0 flex-1 space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="w-full space-y-2">
-                        <Skeleton className="h-4 w-48" />
+                        <Skeleton className="h-4 w-48 max-w-full" />
                         <Skeleton className="h-3 w-full max-w-xl" />
                       </div>
                       <Skeleton className="h-8 w-20" />
@@ -145,12 +146,12 @@ export function NotificacoesContent({
                 >
                   <CardContent className="p-4">
                     <div className="flex items-start gap-4">
-                      <div className={`p-2 rounded-full ${getNotificationColor(notification.type)}`}>
+                      <div className={`shrink-0 p-2 rounded-full ${getNotificationColor(notification.type)}`}>
                         {getNotificationIcon(notification.type)}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
-                          <div>
+                          <div className="min-w-0 break-words">
                             <h4 className={`font-medium ${!notification.isRead ? "text-foreground" : "text-muted-foreground"}`}>
                               {notification.title}
                             </h4>
@@ -208,11 +209,11 @@ export function NotificacoesContent({
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </div>
-                        <div className="flex items-center gap-2 mt-2">
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
                           <span className="text-xs text-muted-foreground">
                             {new Date(notification.sentAt).toLocaleString("pt-BR")}
                           </span>
-                          <div className="flex gap-1">
+                          <div className="flex flex-wrap gap-1">
                             {notification.channels.map(channel => {
                               const channelConfig = CHANNELS.find(c => c.value === channel)
                               return channelConfig ? (

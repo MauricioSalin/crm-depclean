@@ -1,3 +1,5 @@
 {
-  "buildCommand": "pnpm run build"
+  "framework": "nextjs",
+  "buildCommand": "pnpm run build",
+  "git": { "deploymentEnabled": { "preview/frotas": false } }
 }

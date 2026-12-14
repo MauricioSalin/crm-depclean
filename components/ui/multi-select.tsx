@@ -18,6 +18,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Badge } from "@/components/ui/badge"
+import { useSelectionIndicator } from "@/components/ui/selection-indicator-context"
 
 export interface MultiSelectOption {
   id: string
@@ -55,6 +56,7 @@ export function MultiSelect({
   selectedBadgeClassName,
   ariaLabel,
 }: MultiSelectProps) {
+  const showSelectionIndicator = useSelectionIndicator()
   const [open, setOpen] = React.useState(false)
   const [searchTerm, setSearchTerm] = React.useState("")
 
@@ -111,14 +113,15 @@ export function MultiSelect({
                     key={option.id}
                     value={option.name}
                     onSelect={() => toggleOption(option.id)}
-                    className="min-w-0 cursor-pointer"
+                    data-current={selected.includes(option.id)}
+                    className={cn("min-w-0 cursor-pointer", !showSelectionIndicator && "data-[current=true]:bg-primary/10 data-[current=true]:text-primary")}
                   >
-                    <Check
+                    {showSelectionIndicator && <Check
                       className={cn(
                         "mr-2 h-4 w-4",
                         selected.includes(option.id) ? "opacity-100" : "opacity-0"
                       )}
-                    />
+                    />}
                     {option.color ? (
                       <span
                         className="mr-2 h-2.5 w-2.5 shrink-0 rounded-full"

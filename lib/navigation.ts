@@ -22,15 +22,25 @@ const isAuthPath = (value: string) => {
 
 export const getPostLoginPath = (search: string, fallback = "/") => {
   const params = new URLSearchParams(search)
+  if (typeof window !== "undefined" && window.location.hostname === "login.depcleanrs.com.br") {
+    const next = params.get("redirectTo")
+    if (isSafeInternalPath(next) && next.startsWith("/portal?")) return next
+    const portalParams = new URLSearchParams({
+      target: params.get("portal") === "frotas" || next?.startsWith("/frotas") ? "frotas" : "condominios",
+    })
+    if (isSafeInternalPath(next) && !isAuthPath(next)) portalParams.set("redirectTo", next)
+    return `/portal?${portalParams}`
+  }
   const redirectTo = params.get(AUTH_REDIRECT_PARAM)
 
-  return isSafeInternalPath(redirectTo) && !isAuthPath(redirectTo) ? redirectTo : fallback
+  return isSafeInternalPath(redirectTo) && !isAuthPath(redirectTo)
+    ? redirectTo
+    : params.get("portal") === "frotas"
+      ? "/frotas"
+      : fallback
 }
 
-export const buildLoginHref = (
-  redirectTo?: string | null,
-  options?: { sessionExpired?: boolean },
-) => {
+export const buildLoginHref = (redirectTo?: string | null, options?: { sessionExpired?: boolean }) => {
   const params = new URLSearchParams()
 
   if (isSafeInternalPath(redirectTo) && !isAuthPath(redirectTo)) {
@@ -42,6 +52,16 @@ export const buildLoginHref = (
   }
 
   const query = params.toString()
+  if (typeof window !== "undefined" && /(^|\.)depcleanrs\.com\.br$/.test(window.location.hostname)) {
+    if (
+      window.location.hostname === "frotas.depcleanrs.com.br" ||
+      redirectTo?.startsWith("/frotas") ||
+      (redirectTo?.startsWith("/portal?") &&
+        new URLSearchParams(redirectTo.slice(8)).get("target") === "frotas")
+    )
+      params.set("portal", "frotas")
+    return `https://login.depcleanrs.com.br/login?${params}`
+  }
   return `/login${query ? `?${query}` : ""}`
 }
 

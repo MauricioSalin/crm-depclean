@@ -4,6 +4,7 @@ import * as React from "react"
 import { Check, ChevronsUpDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { useSelectionIndicator } from "@/components/ui/selection-indicator-context"
 import {
   Command,
   CommandEmpty,
@@ -47,6 +48,7 @@ export function SearchableSelect({
   disabled = false,
   ariaLabel,
 }: SearchableSelectProps) {
+  const showSelectionIndicator = useSelectionIndicator()
   const [open, setOpen] = React.useState(false)
   const selectionInProgressRef = React.useRef<string | null>(null)
 
@@ -108,7 +110,8 @@ export function SearchableSelect({
                 <CommandItem
                   key={option.value}
                   value={`${option.label} ${option.value}`}
-                  className="cursor-pointer"
+                  data-current={value === option.value}
+                  className={cn("cursor-pointer", !showSelectionIndicator && "data-[current=true]:bg-primary/10 data-[current=true]:text-primary")}
                   onMouseDown={(event) => {
                     event.preventDefault()
                     selectOption(option.value)
@@ -117,12 +120,12 @@ export function SearchableSelect({
                 >
                   {option.icon}
                   {option.label}
-                  <Check
+                  {showSelectionIndicator && <Check
                     className={cn(
                       "ml-auto h-4 w-4",
                       value === option.value ? "opacity-100" : "opacity-0"
                     )}
-                  />
+                  />}
                 </CommandItem>
               ))}
             </CommandGroup>

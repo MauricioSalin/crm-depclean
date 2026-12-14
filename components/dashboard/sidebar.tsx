@@ -14,7 +14,7 @@ import {
   Award,
   HelpCircle, 
   Bell,
-  Bot
+  Bot, Truck, MapPin, History, ClipboardCheck, Fuel, Settings
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
@@ -29,6 +29,8 @@ import { listTeams } from "@/lib/api/teams"
 import { toCivilDateKey } from "@/lib/date-utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useSidebarCollapse } from "./sidebar-collapse-context"
+import { fleetRoutes, fleetSettingsSections, useFleetSession } from "@/lib/api/fleet"
+import { Skeleton } from "@/components/ui/skeleton"
 
 const menuItems = [
   { icon: LayoutDashboard, label: "Dashboard", href: "/", permissions: [] },
@@ -62,6 +64,15 @@ interface SidebarProps {
 
 export function Sidebar({ onNavigate, forceExpanded = false }: SidebarProps) {
   const pathname = usePathname()
+  const isFleet = pathname.startsWith("/frotas")
+  const fleetQuery = useFleetSession(isFleet)
+  const fleetIcons = { dashboard: LayoutDashboard, truck: Truck, map: MapPin, history: History, clipboard: ClipboardCheck, wrench: Wrench, fuel: Fuel, check: ClipboardCheck, bell: Bell, chart: BarChart3 }
+  const effectiveMenuItems = isFleet ? fleetRoutes.filter(r => r.key === "dashboard" || fleetQuery.data?.permissions.includes(`${r.key}.view`)).map(r => ({ icon: fleetIcons[r.icon as keyof typeof fleetIcons], label: r.label, href: r.path, permissions: [] })) : menuItems
+  const effectiveGeneralItems = isFleet ? [
+    { icon: Bell, label: "Notificações", href: "/frotas/notificacoes", permissions: [] },
+    ...(fleetSettingsSections.some(section => section.permissions.some(permission => fleetQuery.data?.permissions.includes(permission))) ? [{ icon: Settings, label: "Configurações", href: "/frotas/configuracoes", permissions: [] }] : []),
+    { icon: Users, label: "Condomínios", href: "/portal?target=condominios", permissions: [] },
+  ] : [...(getStoredUser()?.fleetAccess ? [{ icon: Truck, label: "Frotas", href: "/portal?target=frotas", permissions: [] }] : []), ...generalItems]
   const { collapsed: storedCollapsed } = useSidebarCollapse()
   const collapsed = forceExpanded ? false : storedCollapsed
   const showFullLogo = !collapsed
@@ -104,28 +115,28 @@ export function Sidebar({ onNavigate, forceExpanded = false }: SidebarProps) {
   const schedulesQuery = useQuery({
     queryKey: ["schedules", "sidebar-agenda-count", todayDateKey],
     queryFn: () => listSchedules({ dateFrom: todayDateKey, dateTo: todayDateKey }),
-    enabled: Boolean(counterQueriesEnabled && currentUser?.employeeId && hasAnyPermission(currentUser, ["agenda_own_view", "agenda_view"])),
+    enabled: Boolean(!isFleet && counterQueriesEnabled && currentUser?.employeeId && hasAnyPermission(currentUser, ["agenda_own_view", "agenda_view"])),
     staleTime: 30_000,
   })
 
   const teamsQuery = useQuery({
     queryKey: ["teams", "catalog"],
     queryFn: () => listTeams(),
-    enabled: Boolean(counterQueriesEnabled && currentUser?.employeeId && hasAnyPermission(currentUser, ["teams_view", "teams_manage"])),
+    enabled: Boolean(!isFleet && counterQueriesEnabled && currentUser?.employeeId && hasAnyPermission(currentUser, ["teams_view", "teams_manage"])),
     staleTime: 5 * 60_000,
   })
 
   const certificatesQuery = useQuery({
     queryKey: ["certificates", "list"],
     queryFn: () => listCertificates(),
-    enabled: Boolean(counterQueriesEnabled && currentUser && hasAnyPermission(currentUser, ["certificates_view", "certificates_manage"])),
+    enabled: Boolean(!isFleet && counterQueriesEnabled && currentUser && hasAnyPermission(currentUser, ["certificates_view", "certificates_manage"])),
     staleTime: 5 * 60_000,
   })
 
   const notificationsQuery = useQuery({
     queryKey: ["notifications"],
     queryFn: listNotifications,
-    enabled: Boolean(currentUser),
+    enabled: Boolean(!isFleet && currentUser),
     staleTime: 15_000,
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
@@ -173,7 +184,7 @@ export function Sidebar({ onNavigate, forceExpanded = false }: SidebarProps) {
   }, [notificationsQuery.data?.data])
 
   const renderNavItem = (item: (typeof menuItems)[number] | (typeof generalItems)[number], badge?: string | null) => {
-    const isActive = item.href === "/" ? pathname === "/" : (pathname === item.href || pathname.startsWith(item.href + "/"))
+    const isActive = item.href === "/" || item.href === "/frotas" ? pathname === item.href : (pathname === item.href || pathname.startsWith(item.href + "/"))
     const itemContent = (
       <>
         <span className="flex h-9 w-9 shrink-0 items-center justify-center">
@@ -247,7 +258,7 @@ export function Sidebar({ onNavigate, forceExpanded = false }: SidebarProps) {
     >
       <div className="relative h-[86px] shrink-0">
         <Link
-          href="/"
+          href={isFleet ? "/frotas" : "/"}
           className="absolute inset-0"
           aria-label="Ir para o Dashboard"
         >
@@ -295,7 +306,9 @@ export function Sidebar({ onNavigate, forceExpanded = false }: SidebarProps) {
             Menu
           </p>
           <nav className="space-y-0.5">
-            {menuItems.map((item) => {
+            {isFleet && !fleetQuery.data && fleetQuery.isLoading && <div role="status" aria-label="Carregando menu" className="space-y-2">{Array.from({ length: 9 }, (_, index) => <Skeleton key={index} className="h-9 w-full" />)}</div>}
+            {isFleet && !fleetQuery.data && fleetQuery.isError && <button className="px-2 py-3 text-left text-xs text-muted-foreground" onClick={() => void fleetQuery.refetch()}>Não foi possível carregar o menu. Tentar novamente</button>}
+            {effectiveMenuItems.map((item) => {
               if (!canAccessPermissions(item.permissions)) return null
               const badge =
                 item.label === "Agenda"
@@ -320,7 +333,7 @@ export function Sidebar({ onNavigate, forceExpanded = false }: SidebarProps) {
             Geral
           </p>
           <nav className="space-y-0.5">
-            {generalItems.map((item) => {
+            {effectiveGeneralItems.map((item) => {
               if (!canAccessPermissions(item.permissions)) return null
               const badge = item.label === "Notificações" ? notificationsBadge : null
               return renderNavItem(item, badge)

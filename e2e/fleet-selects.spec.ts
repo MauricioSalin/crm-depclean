@@ -1,0 +1,83 @@
+import { test, expect, type Page } from "@playwright/test"
+import { existsSync, readFileSync } from "node:fs"
+import path from "node:path"
+
+const file = path.resolve(process.cwd(), "../api-depclean/tmp/fleet-preview-access.json")
+test.skip(!existsSync(file), "Start the isolated fleet preview.")
+const accounts = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : []
+async function login(page: Page) {
+  const account = accounts.find((entry: any) => entry.role === "admin")
+  await page.goto("/login?portal=frotas")
+  await page.getByLabel("E-mail ou CPF", { exact: true }).fill(account.email)
+  await page.getByRole("button", { name: "Avançar", exact: true }).click()
+  await page.getByLabel("Senha", { exact: true }).fill(account.password)
+  await page.getByRole("button", { name: "Entrar", exact: true }).click()
+  await expect(page).toHaveURL(/\/frotas$/, { timeout: 60000 })
+}
+
+test("report filters use CRM searchable selects without an outer border on desktop and mobile", async ({ page }) => {
+  test.setTimeout(90000)
+  const requests: URL[] = []
+  // A report-only fixture makes the driver selector independent of tracker/live trip availability.
+  await page.route("**/fleet/reports**", async (route) => {
+    const url = new URL(route.request().url())
+    requests.push(url)
+    const response = await route.fetch(), payload = await response.json()
+    const vehicle = payload.data.vehicles[0]
+    payload.data.trips.push({ id: "ui-report-trip", vehicleId: vehicle.id, driverId: "ui-report-driver", driverName: "Motorista de revisão", status: "completed", startedAt: "2026-11-12T10:00:00Z", endedAt: "2026-11-12T11:00:00Z", startOdometer: 1000, endOdometer: 1010, incidentCount: 0 })
+    await route.fulfill({ response, json: payload })
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await login(page)
+  await page.goto("/frotas/relatorios")
+  const filters = page.getByTestId("fleet-report-filters")
+  const popup = page.locator('[data-slot="popover-content"][data-state="open"]')
+  await expect(filters).toBeVisible()
+  expect(await filters.evaluate((node) => getComputedStyle(node).borderTopWidth)).toBe("0px")
+  await expect(filters.locator("select")).toHaveCount(0)
+  await expect(filters.locator('input[type="date"]')).toHaveCount(0)
+  await expect(filters.getByRole("button", { name: "Exportar CSV", exact: true })).toHaveClass(/bg-primary/)
+  const from = filters.getByRole("textbox", { name: "Data inicial", exact: true })
+  const to = filters.getByRole("textbox", { name: "Data final", exact: true })
+  await from.fill("01/11/2026")
+  await expect(page.locator('[data-slot="calendar"]')).toBeVisible()
+  await to.fill("13/11/2026")
+  await to.press("Enter")
+  await expect.poll(() => requests.some((url) => url.searchParams.get("from") === "2026-11-01" && url.searchParams.get("to") === "2026-11-13")).toBe(true)
+  await filters.getByRole("button", { name: "Limpar data inicial", exact: true }).click()
+  await filters.getByRole("button", { name: "Limpar data final", exact: true }).click()
+  await page.keyboard.press("Escape")
+  await filters.getByRole("combobox", { name: "Veículo", exact: true }).click()
+  const options = popup.getByRole("option")
+  const vehicleLabel = (await options.nth(1).innerText()).trim()
+  await popup.getByPlaceholder("Buscar...", { exact: true }).fill(vehicleLabel)
+  await popup.getByRole("option", { name: vehicleLabel, exact: true }).click()
+  await expect(filters.getByRole("combobox", { name: "Veículo", exact: true })).toContainText(vehicleLabel)
+  await expect.poll(() => requests.some((url) => Boolean(url.searchParams.get("vehicleId")))).toBe(true)
+  await filters.getByRole("combobox", { name: "Motorista", exact: true }).click()
+  await popup.getByPlaceholder("Buscar...", { exact: true }).fill("Motorista de revisão")
+  await popup.getByRole("option", { name: "Motorista de revisão", exact: true }).click()
+  await expect.poll(() => requests.some((url) => url.searchParams.get("driverId") === "ui-report-driver")).toBe(true)
+  await page.screenshot({ path: "test-results/fleet-report-crm-selects-desktop.png", animations: "disabled" })
+  await filters.getByRole("combobox", { name: "Veículo", exact: true }).click()
+  await popup.getByRole("option", { name: "Todos os veículos", exact: true }).click()
+  await filters.getByRole("combobox", { name: "Motorista", exact: true }).click()
+  await popup.getByRole("option", { name: "Todos os motoristas", exact: true }).click()
+  await expect(filters.getByRole("combobox", { name: "Veículo", exact: true })).toContainText("Todos os veículos")
+  await expect(filters.getByRole("combobox", { name: "Motorista", exact: true })).toContainText("Todos os motoristas")
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await filters.getByRole("combobox", { name: "Veículo", exact: true }).click()
+    await expect(popup.getByPlaceholder("Buscar...", { exact: true })).toBeVisible()
+    await page.screenshot({ path: `test-results/fleet-report-crm-select-${width}.png`, animations: "disabled" })
+    await page.keyboard.press("Escape")
+    await from.click()
+    await expect(page.locator('[data-slot="calendar"]')).toBeVisible()
+    const calendar = await page.locator('[data-slot="calendar"]').boundingBox()
+    expect(calendar!.x).toBeGreaterThanOrEqual(0)
+    expect(calendar!.x + calendar!.width).toBeLessThanOrEqual(width)
+    await page.screenshot({ path: `test-results/fleet-date-range-${width}.png`, animations: "disabled" })
+    await page.keyboard.press("Escape")
+    await expect(page.locator("body")).toHaveJSProperty("scrollWidth", width)
+  }
+})

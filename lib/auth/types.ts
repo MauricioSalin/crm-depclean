@@ -1,4 +1,5 @@
 export type AuthenticatedUser = {
+  fleetAccess?: boolean
   id: string
   name: string
   email: string

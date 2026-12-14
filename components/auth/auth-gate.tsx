@@ -7,8 +7,8 @@ import { canAccessPath, getFirstAllowedPath } from "@/lib/auth/permissions"
 import { getStoredUser, isAuthenticated } from "@/lib/auth/session"
 import { buildLoginHref, getPostLoginPath } from "@/lib/navigation"
 
-const PUBLIC_PATHS = ["/login", "/resetar-senha"]
-const PUBLIC_PATH_PREFIXES = ["/assinatura/"]
+const PUBLIC_PATHS = ["/login", "/resetar-senha", "/sso"]
+const PUBLIC_PATH_PREFIXES = ["/assinatura/", "/sso/"]
 
 function isPublicPathname(pathname: string) {
   return PUBLIC_PATHS.includes(pathname) || PUBLIC_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix))
@@ -19,7 +19,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const [mounted, setMounted] = useState(false)
   const isPublicPath = isPublicPathname(pathname)
-  const isAuthPage = PUBLIC_PATHS.includes(pathname)
+  const isAuthPage = pathname !== "/sso" && PUBLIC_PATHS.includes(pathname)
 
   useEffect(() => {
     setMounted(true)
@@ -29,7 +29,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     if (!mounted) return
 
     const publicPath = isPublicPathname(pathname)
-    const authPage = PUBLIC_PATHS.includes(pathname)
+    const authPage = pathname !== "/sso" && PUBLIC_PATHS.includes(pathname)
     const authenticated = isAuthenticated()
 
     if (authenticated && !publicPath) {

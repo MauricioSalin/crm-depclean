@@ -22,6 +22,8 @@ export type PermissionProfileRecord = {
 }
 
 export type UserRecord = {
+  fleetAccess?: boolean
+  fleetProfileId?: string
   id: string
   name: string
   email: string
@@ -153,6 +155,7 @@ export async function listUsers(search = "") {
 }
 
 export async function createUser(payload: {
+  fleetAccess?: boolean
   name: string
   email?: string
   phone?: string
@@ -167,6 +170,7 @@ export async function createUser(payload: {
 }
 
 export async function updateUser(id: string, payload: Partial<{
+  fleetAccess: boolean
   name: string
   email?: string
   phone?: string

@@ -12,6 +12,7 @@ import {
   WalletCards,
 } from "lucide-react"
 import { Card } from "@/components/ui/card"
+import { StatCard } from "@/components/ui/stat-card"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -252,33 +253,7 @@ export function StatsCards(period: DashboardPeriodProps = {}) {
       {stats.map((stat, index) => {
         const Icon = stat.icon
         const card = (
-          <Card
-            aria-busy={isLoading}
-            onMouseEnter={() => setHoveredCard(index)}
-            onMouseLeave={() => setHoveredCard(null)}
-            className={`${stat.bgColor} ${stat.textColor} h-full p-4 transition-all duration-500 ease-out ${hoveredCard === index ? "scale-105 shadow-2xl" : "shadow-lg"
-              }`}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex min-w-0 items-center gap-2">
-                <h3 className="truncate text-xs font-medium opacity-90">{stat.title}</h3>
-                {stat.badge ?? null}
-              </div>
-              <div
-                className={`w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center transition-transform duration-300 ${hoveredCard === index ? "scale-110" : ""
-                  }`}
-              >
-                <Icon className="w-3.5 h-3.5 text-primary" />
-              </div>
-            </div>
-            {isLoading ? (
-              <>
-                <Skeleton className="mb-2 h-7 w-24" />
-                <Skeleton className="h-3 w-14" />
-              </>
-            ) : (
-              <>
-                <p className="text-2xl font-bold mb-2">{stat.value}</p>
+          <StatCard title={stat.title} value={stat.value} icon={Icon} badge={stat.badge ?? null} loading={isLoading} hovered={hoveredCard === index} onMouseEnter={() => setHoveredCard(index)} onMouseLeave={() => setHoveredCard(null)} className={`${stat.bgColor} ${stat.textColor}`}>
                 <div className="flex items-center gap-1.5 text-xs opacity-80">
                   {stat.change && (
                     <>
@@ -291,9 +266,7 @@ export function StatsCards(period: DashboardPeriodProps = {}) {
                     </>
                   )}
                 </div>
-              </>
-            )}
-          </Card>
+          </StatCard>
         )
 
         return stat.href ? (

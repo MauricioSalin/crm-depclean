@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQueries, useQuery, type UseQueryOptions } from "@tanstack/react-query"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { ArrowRight, Bot, Building2, FileText, Loader2, Search, Wrench, X } from "lucide-react"
 
@@ -62,7 +62,14 @@ function getServiceDescription(service: ServiceRecord) {
   return [service.description || "Serviço cadastrado", duration].join(" • ")
 }
 
-export function GlobalSearch() {
+export type SearchCatalog = Array<{
+  key: string
+  title: string
+  href: string
+  items: Array<{ id: string; title: string; description?: string; href: string; icon: ReactNode }>
+}>
+
+export function GlobalSearch({ catalog, loadCatalog }: { catalog?: SearchCatalog; loadCatalog?: () => Promise<SearchCatalog> } = {}) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -75,10 +82,17 @@ export function GlobalSearch() {
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const [currentUser, setCurrentUser] = useState<ReturnType<typeof getStoredUser>>(null)
-  const canSearchClients = hasAnyPermission(currentUser, ["clients_view", "clients_create", "clients_edit", "clients_delete"])
-  const canSearchContracts = hasAnyPermission(currentUser, ["contracts_view", "contracts_create", "contracts_edit", "contracts_delete"])
-  const canSearchServices = hasAnyPermission(currentUser, ["services_view", "services_manage"])
-  const canAskDepAI = hasAnyPermission(currentUser, ["depai_access"])
+  const canSearchClients = !catalog && hasAnyPermission(currentUser, ["clients_view", "clients_create", "clients_edit", "clients_delete"])
+  const canSearchContracts = !catalog && hasAnyPermission(currentUser, ["contracts_view", "contracts_create", "contracts_edit", "contracts_delete"])
+  const canSearchServices = !catalog && hasAnyPermission(currentUser, ["services_view", "services_manage"])
+  const canAskDepAI = !catalog && hasAnyPermission(currentUser, ["depai_access"])
+  const catalogQueries: UseQueryOptions<SearchCatalog>[] = loadCatalog && currentUser?.id ? [{
+      queryKey: ["global-search", "catalog", currentUser.id],
+      queryFn: loadCatalog,
+      enabled: open && debouncedQuery.length >= MIN_QUERY_LENGTH,
+      placeholderData: undefined,
+    }] : []
+  const [catalogQuery] = useQueries({ queries: catalogQueries })
 
   useEffect(() => {
     const sync = () => setCurrentUser(getStoredUser())
@@ -122,7 +136,7 @@ export function GlobalSearch() {
 
   const searchQuery = useQuery({
     queryKey: ["global-search", debouncedQuery, canSearchClients, canSearchContracts, canSearchServices],
-    enabled: open && debouncedQuery.length >= MIN_QUERY_LENGTH && Boolean(currentUser),
+    enabled: !catalog && open && debouncedQuery.length >= MIN_QUERY_LENGTH && Boolean(currentUser),
     staleTime: 20_000,
     queryFn: async () => {
       const [clients, contracts, services] = await Promise.all([
@@ -142,6 +156,12 @@ export function GlobalSearch() {
   const sections = useMemo(() => {
     const currentQuery = normalizeQuery(query)
     const data = searchQuery.data
+    if (catalog) return (catalogQuery?.data ?? catalog).map((section) => ({
+      key: section.key,
+      title: section.title,
+      viewAllHref: listUrl(section.href, currentQuery),
+      items: section.items.filter((item) => `${item.title} ${item.description ?? ""}`.toLocaleLowerCase("pt-BR").includes(currentQuery.toLocaleLowerCase("pt-BR"))).slice(0, MAX_SECTION_RESULTS).map<SearchItem>((item) => ({ ...item, kind: "service", section: section.title })),
+    }))
 
     return [
       canSearchClients ? {
@@ -188,7 +208,7 @@ export function GlobalSearch() {
         })),
       } : null,
     ].filter((section): section is NonNullable<typeof section> => Boolean(section))
-  }, [canSearchClients, canSearchContracts, canSearchServices, currentHref, query, searchQuery.data])
+  }, [catalog, catalogQuery?.data, canSearchClients, canSearchContracts, canSearchServices, currentHref, query, searchQuery.data])
 
   const flatItems = useMemo(() => {
     const currentQuery = normalizeQuery(query)
@@ -293,9 +313,11 @@ export function GlobalSearch() {
   }
 
   const currentQuery = normalizeQuery(query)
+  const searching = catalog ? Boolean(catalogQuery?.isLoading) : searchQuery.isLoading
+  const searchError = catalog ? Boolean(catalogQuery?.isError) : searchQuery.isError
   const totalResults = sections.reduce((total, section) => total + section.items.length, 0)
   const showResults = open && currentQuery.length >= MIN_QUERY_LENGTH
-  const searchableLabels = [
+  const searchableLabels = catalog ? catalog.map((section) => section.title.toLocaleLowerCase("pt-BR")) : [
     canSearchClients ? "clientes" : null,
     canSearchContracts ? "contratos" : null,
     canSearchServices ? "serviços" : null,
@@ -345,20 +367,20 @@ export function GlobalSearch() {
           className="fixed left-3 right-3 top-[3.75rem] z-50 overflow-hidden rounded-2xl border border-border bg-popover shadow-xl shadow-black/10 md:absolute md:left-0 md:right-0 md:top-[calc(100%+0.5rem)]"
         >
           <div className="max-h-[min(70vh,34rem)] overflow-y-auto p-2">
-            {searchQuery.isLoading && (
+            {searching && (
               <div className="flex items-center gap-2 px-3 py-4 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Buscando resultados...
               </div>
             )}
 
-            {!searchQuery.isLoading && totalResults === 0 && (
+            {!searching && totalResults === 0 && (
               <div className="px-3 py-4 text-sm text-muted-foreground">
-                Nenhum resultado encontrado para "{currentQuery}".
+                {searchError ? "Não foi possível buscar. Tente novamente." : <>Nenhum resultado encontrado para "{currentQuery}".</>}
               </div>
             )}
 
-            {!searchQuery.isLoading && sections.map((section) => (
+            {!searching && sections.map((section) => (
               <div key={section.key} className={cn("space-y-1", section.items.length === 0 && "hidden")}>
                 <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   {section.title}

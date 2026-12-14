@@ -1,5 +1,11 @@
 "use client"
-import { VehiclesSettings } from "@/components/configuracoes/vehicles-settings"
+import { NotificationChannels, NotificationRuleStatus } from "./notification-rule-controls"
+import { SettingsNavigation } from "@/components/configuracoes/settings-navigation"
+import { PermissionProfileDialog } from "./permission-profile-dialog"
+import { SettingsRowActions } from "./settings-row-actions"
+import { SettingsUserName, SettingsUserStatus } from "./settings-user-presentation"
+import { SettingsUserDialog } from "./settings-user-dialog"
+import { VehiclesSettings } from "@/components/configuracoes/fleet-vehicles-link"
 import { DisposalSettings } from "@/components/configuracoes/disposal-settings"
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
@@ -7,7 +13,6 @@ import { Bell, Building, Copy, Edit, Eye, EyeOff, Mail, MessageCircle, MoreHoriz
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -22,7 +27,6 @@ import { FilterSearchInput } from "@/components/ui/filter-search-input"
 import { Label } from "@/components/ui/label"
 import { NumericInput } from "@/components/ui/numeric-input"
 import { Badge } from "@/components/ui/badge"
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { SearchableSelect } from "@/components/ui/searchable-select"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
@@ -35,8 +39,7 @@ import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog"
 import { MultiSelect } from "@/components/ui/multi-select"
 import { Switch } from "@/components/ui/switch"
 import { getApiErrorMessage } from "@/lib/api/errors"
-import { cn, getInitials } from "@/lib/utils"
-import { resolveAvatarUrl } from "@/lib/avatar"
+import { cn } from "@/lib/utils"
 import { useUrlQueryState } from "@/lib/hooks/use-url-query-state"
 import { formatCNPJ, formatCPF, formatPhone, isValidCNPJ, isValidCPF, isValidEmail, isValidPhone, onlyDigits } from "@/lib/masks"
 import { listEmployees, type EmployeeRecord } from "@/lib/api/employees"
@@ -320,6 +323,7 @@ export function ConfiguracoesContent() {
   const [showTemporaryPassword, setShowTemporaryPassword] = useState(false)
   const [temporaryPasswords, setTemporaryPasswords] = useState<Record<string, string>>({})
   const [userForm, setUserForm] = useState({
+    fleetAccess: false,
     name: "",
     email: "",
     phone: "",
@@ -530,7 +534,7 @@ export function ConfiguracoesContent() {
 
   const resetUserFormFields = () => {
     setEditingUser(null)
-    setUserForm({ name: "", email: "", phone: "", cpf: "", role: "", password: "", permissionProfileId: "", isActive: true, mustChangePassword: true })
+    setUserForm({ name: "", email: "", phone: "", cpf: "", role: "", password: "", permissionProfileId: "", isActive: true, mustChangePassword: true, fleetAccess: false })
     setShowTemporaryPassword(false)
   }
 
@@ -592,6 +596,7 @@ export function ConfiguracoesContent() {
     if (record) {
       setEditingUser(record)
       setUserForm({
+        fleetAccess: Boolean(record.fleetAccess),
         name: record.name,
         email: record.email,
         phone: record.phone,
@@ -849,6 +854,7 @@ export function ConfiguracoesContent() {
     try {
       if (editingUser) {
         const response = await updateUser(editingUser.id, {
+          fleetAccess: userForm.fleetAccess,
           name: userForm.name,
           email: userForm.email.trim() || undefined,
           phone: userForm.phone,
@@ -868,6 +874,7 @@ export function ConfiguracoesContent() {
         toast.success("Usuário atualizado.", { id: toastId })
       } else {
         const response = await createUser({
+          fleetAccess: userForm.fleetAccess,
           name: userForm.name,
           email: userForm.email,
           phone: userForm.phone,
@@ -1314,43 +1321,7 @@ export function ConfiguracoesContent() {
     <div className="space-y-6 [@media(max-height:719px)]:space-y-4">
       {renderActiveSectionFilters(`${mobileFiltersOpen ? "flex" : "hidden"} flex-col gap-3 overflow-visible p-1 sm:hidden`)}
 
-      <div className="flex gap-2 overflow-x-auto pb-2 sm:hidden [@media(max-height:719px)]:flex [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {settingsCards.map((card) => (
-          <button
-            key={card.id}
-            className={cn(
-              "flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors",
-              activeSection === card.id ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80",
-            )}
-            onClick={() => setActiveSection(card.id)}
-          >
-            <card.icon className="h-4 w-4" />
-            {card.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="hidden gap-4 sm:mb-6 sm:grid sm:grid-cols-2 lg:grid-cols-5 [@media(max-height:719px)]:hidden">
-        {settingsCards.map((card) => (
-          <Card
-            key={card.id}
-            className={cn("min-h-[132px] cursor-pointer gap-2 py-4 transition-all hover:shadow-md", activeSection === card.id && "ring-2 ring-primary bg-primary/5")}
-            onClick={() => setActiveSection(card.id)}
-          >
-            <CardHeader className="px-4 pb-1">
-              <div className="flex items-center gap-3">
-                <div className={cn("rounded-lg p-2", activeSection === card.id ? "bg-primary/20" : "bg-primary/10")}>
-                  <card.icon className="h-5 w-5 text-primary" />
-                </div>
-                <CardTitle className="text-base">{card.label}</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent className="px-4">
-              <p className="text-xs leading-relaxed text-muted-foreground">{card.description}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <SettingsNavigation sections={settingsCards} activeSection={activeSection} onChange={setActiveSection} />
 
       {activeSection === "empresa" && isAdmin && canManageSettings && (
         <div className="space-y-4">
@@ -1702,27 +1673,7 @@ export function ConfiguracoesContent() {
                       </TableCell>
                       {canManageSettings ? (
                       <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" aria-label="Ações do perfil">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem className="cursor-pointer" onClick={() => openProfileDialog(item)}>
-                              <Edit className="mr-2 h-4 w-4" />
-                              Editar
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              className="cursor-pointer"
-                              disabled={item.id === "profile-admin"}
-                              onClick={() => setPendingDelete({ kind: "profile", id: item.id, label: item.name })}
-                            >
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              Excluir
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        <SettingsRowActions label="Ações do perfil" items={[{ label: "Editar", icon: Edit, onClick: () => openProfileDialog(item) }, { label: "Excluir", icon: Trash2, disabled: item.id === "profile-admin", onClick: () => setPendingDelete({ kind: "profile", id: item.id, label: item.name }) }]} />
                       </TableCell>
                       ) : null}
                     </TableRow>
@@ -1741,82 +1692,12 @@ export function ConfiguracoesContent() {
             onPageSizeChange={(size) => { setProfilePageSize(size); setProfilePage(1) }}
           />
 
-          <Dialog open={isProfileDialogOpen} onOpenChange={(open) => (open ? setIsProfileDialogOpen(true) : closeProfileDialog())}>
-            <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0">
-              <DialogHeader className="px-6 pb-4 pt-6">
-                <DialogTitle>{editingProfile ? "Editar Permissão" : "Nova Permissão"}</DialogTitle>
-              </DialogHeader>
-              <form autoComplete="off" noValidate onSubmit={handleProfileSubmit} className="flex min-h-0 flex-1 flex-col">
-                <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="profile-name">Nome</Label>
-                      <Input id="profile-name" value={profileForm.name} onChange={(event) => setProfileForm({ ...profileForm, name: event.target.value })} required />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="profile-description">Descrição</Label>
-                      <Textarea id="profile-description" value={profileForm.description} onChange={(event) => setProfileForm({ ...profileForm, description: event.target.value })} />
-                    </div>
-                    <div className="space-y-3">
-                      <Label>Permissões</Label>
-                      <Accordion type="multiple" className="rounded-xl border">
-                        {groupedPermissions.map((module) => {
-                          if (module.permissions.length === 0) return null
-
-                          const moduleState = getModuleSelectionState(module.key)
-
-                          return (
-                            <AccordionItem key={module.key} value={module.key} className="px-4">
-                              <div className="flex items-center gap-3 py-4">
-                                <Checkbox
-                                  className="cursor-pointer"
-                                  checked={moduleState.allSelected ? true : moduleState.partialSelected ? "indeterminate" : false}
-                                  onCheckedChange={() => toggleModulePermissions(module.key)}
-                                />
-                                <AccordionTrigger
-                                  headerClassName="min-w-0 flex-1"
-                                  className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_3rem_1rem] items-center gap-3 py-0 no-underline hover:no-underline [&>svg]:col-start-3 [&>svg]:self-center [&>svg]:justify-self-center [&>svg]:translate-y-0"
-                                >
-                                  <div className="min-w-0 space-y-1 text-left">
-                                    <div className="truncate font-medium">{module.title}</div>
-                                    <div className="truncate text-xs text-muted-foreground">{module.description}</div>
-                                  </div>
-                                  <Badge variant="secondary" className="w-10 justify-center justify-self-center self-center px-0">
-                                    {moduleState.selectedCount}/{moduleState.totalCount}
-                                  </Badge>
-                                </AccordionTrigger>
-                              </div>
-                              <AccordionContent>
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                  {module.permissions.map((permission) => (
-                                    <label key={permission.key} className="flex cursor-pointer items-start gap-3 rounded-lg border bg-card p-3">
-                                      <Checkbox
-                                        className="cursor-pointer"
-                                        checked={profileForm.permissions.includes(permission.key)}
-                                        onCheckedChange={() => togglePermission(permission.key)}
-                                      />
-                                      <div>
-                                        <div className="font-medium">{permission.label}</div>
-                                        <div className="text-xs text-muted-foreground">{permission.description}</div>
-                                      </div>
-                                    </label>
-                                  ))}
-                                </div>
-                              </AccordionContent>
-                            </AccordionItem>
-                          )
-                        })}
-                      </Accordion>
-                    </div>
-                  </div>
-                </div>
-                <DialogFooter className="px-6 pb-6 pt-3">
-                  <Button type="button" variant="outline" onClick={closeProfileDialog}>Cancelar</Button>
-                  <Button type="submit" disabled={saving}>{editingProfile ? "Salvar" : "Criar"}</Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
+          <PermissionProfileDialog open={isProfileDialogOpen} title={editingProfile ? "Editar Permissão" : "Nova Permissão"} editing={Boolean(editingProfile)} saving={saving}
+            name={profileForm.name} description={profileForm.description} permissions={profileForm.permissions} groups={groupedPermissions}
+            onClose={closeProfileDialog} onSubmit={handleProfileSubmit}
+            onNameChange={(name) => setProfileForm({ ...profileForm, name })} onDescriptionChange={(description) => setProfileForm({ ...profileForm, description })}
+            getModuleState={getModuleSelectionState} onToggleModule={toggleModulePermissions} onTogglePermission={togglePermission}
+          />
         </div>
       )}
 
@@ -1844,51 +1725,18 @@ export function ConfiguracoesContent() {
                 ) : (
                   filteredUsers.map((item) => (
                     <TableRow key={item.id}>
-                      <TableCell className="font-medium">
-                        <div className="flex items-center gap-3">
-                          <Avatar className="h-9 w-9 shrink-0 ring-2 ring-primary/10">
-                            <AvatarImage src={resolveAvatarUrl(item.avatar)} alt={item.name} />
-                            <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
-                              {getInitials(item.name)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="truncate">{item.name}</span>
-                              {item.mustChangePassword && <Badge variant="outline">Primeiro acesso</Badge>}
-                            </div>
-                          </div>
-                        </div>
-                      </TableCell>
+                      <TableCell className="font-medium"><SettingsUserName name={item.name} avatar={item.avatar} mustChangePassword={item.mustChangePassword} /></TableCell>
                       <TableCell>{item.email}</TableCell>
                       <TableCell className="font-mono text-sm">{item.cpf ? formatCPF(item.cpf) : "-"}</TableCell>
                       <TableCell>
                         <Badge variant="secondary">{item.permissionProfileName}</Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge className={item.isActive ? "bg-green-100 text-green-700 hover:bg-green-100" : "bg-gray-100 text-gray-700 hover:bg-gray-100"}>
-                          {item.isActive ? "Ativo" : "Inativo"}
-                        </Badge>
+                        <SettingsUserStatus active={item.isActive} />
                       </TableCell>
                       {canManageSettings ? (
                       <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" aria-label="Ações do usuário">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem className="cursor-pointer" onClick={() => openUserDialog(item)}>
-                              <Edit className="mr-2 h-4 w-4" />
-                              Editar
-                            </DropdownMenuItem>
-                            <DropdownMenuItem className="cursor-pointer" onClick={() => setPendingDelete({ kind: "user", id: item.id, label: item.name })}>
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              Excluir
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        <SettingsRowActions label="Ações do usuário" items={[{ label: "Editar", icon: Edit, onClick: () => openUserDialog(item) }, { label: "Excluir", icon: Trash2, onClick: () => setPendingDelete({ kind: "user", id: item.id, label: item.name }) }]} />
                       </TableCell>
                       ) : null}
                     </TableRow>
@@ -1907,14 +1755,26 @@ export function ConfiguracoesContent() {
             onPageSizeChange={(size) => { setUserPageSize(size); setUserPage(1) }}
           />
 
-          <Dialog open={isUserDialogOpen} onOpenChange={(open) => (open ? setIsUserDialogOpen(true) : closeUserDialog())}>
-            <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0">
-              <DialogHeader className="px-6 pb-4 pt-6">
-                <DialogTitle>{editingUser ? "Editar Usuário do Sistema" : "Novo Usuário do Sistema"}</DialogTitle>
-              </DialogHeader>
-              <form autoComplete="off" noValidate onSubmit={handleUserSubmit} className="flex min-h-0 flex-1 flex-col">
-                <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
-                  <div className="space-y-4">
+          <SettingsUserDialog open={isUserDialogOpen} title={editingUser ? "Editar Usuário do Sistema" : "Novo Usuário do Sistema"} onClose={closeUserDialog} onSubmit={handleUserSubmit} saving={saving} footer={<>
+                  <div>
+                    {editingUser && userForm.mustChangePassword ? (
+                      <Button type="button" variant="outline" onClick={handleSendFirstAccessEmail} disabled={saving}>
+                        <Mail className="mr-2 h-4 w-4" />
+                        Enviar acesso
+                      </Button>
+                    ) : editingUser ? (
+                      <Button type="button" variant="outline" onClick={handleResetUserPassword} disabled={saving}>
+                        <RefreshCcw className="mr-2 h-4 w-4" />
+                        Resetar senha
+                      </Button>
+                    ) : null}
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" variant="outline" onClick={closeUserDialog}>Cancelar</Button>
+                    <Button type="submit" disabled={saving}>{editingUser ? "Salvar" : "Criar"}</Button>
+                  </div>
+                </>}>
+
                 <div className="space-y-2">
                   <Label htmlFor="user-name">Nome *</Label>
                   <Input id="user-name" placeholder="Nome completo" value={userForm.name} onChange={(event) => setUserForm({ ...userForm, name: event.target.value })} required />
@@ -2009,30 +1869,11 @@ export function ConfiguracoesContent() {
                     </SelectContent>
                   </Select>
                 </div>
-                  </div>
+                <div className="flex items-center justify-between gap-3 rounded-lg border p-3 sm:col-span-2">
+                  <div><Label htmlFor="user-fleet-access">Acesso ao Frotas</Label><p className="text-xs text-muted-foreground">Usa o mesmo login. As permissões são configuradas dentro do Frotas.</p></div>
+                  <Switch id="user-fleet-access" checked={userForm.fleetAccess} onCheckedChange={(checked) => setUserForm({ ...userForm, fleetAccess: checked })} />
                 </div>
-                <DialogFooter className="px-6 pb-6 pt-3 sm:items-center sm:justify-between">
-                  <div>
-                    {editingUser && userForm.mustChangePassword ? (
-                      <Button type="button" variant="outline" onClick={handleSendFirstAccessEmail} disabled={saving}>
-                        <Mail className="mr-2 h-4 w-4" />
-                        Enviar acesso
-                      </Button>
-                    ) : editingUser ? (
-                      <Button type="button" variant="outline" onClick={handleResetUserPassword} disabled={saving}>
-                        <RefreshCcw className="mr-2 h-4 w-4" />
-                        Resetar senha
-                      </Button>
-                    ) : null}
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <Button type="button" variant="outline" onClick={closeUserDialog}>Cancelar</Button>
-                    <Button type="submit" disabled={saving}>{editingUser ? "Salvar" : "Criar"}</Button>
-                  </div>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
+                            </SettingsUserDialog>
         </div>
       )}
 
@@ -2266,28 +2107,7 @@ export function ConfiguracoesContent() {
                     ) : null}
                   </div>
                 ) : null}
-                <div className="space-y-2">
-                  <Label>Canais</Label>
-                  <div className="flex flex-wrap gap-2">
-                    {CHANNELS.map((channel) => {
-                      const active = ruleForm.channels.includes(channel.value)
-                      return (
-                        <button
-                          key={channel.value}
-                          type="button"
-                          onClick={() => toggleChannel(channel.value)}
-                          className={cn(
-                            "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                            active ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground",
-                          )}
-                        >
-                          <channel.icon className="h-3.5 w-3.5" />
-                          {channel.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
+                <NotificationChannels options={CHANNELS} selected={ruleForm.channels} onToggle={toggleChannel} />
                 {editingRule?.isDefault && !DEFAULT_RULES_WITH_CONFIGURABLE_RECIPIENTS.has(editingRule.type) ? (
                   <p className="text-xs text-muted-foreground">Esta regra usa destinatários automáticos: equipes e funcionários do agendamento, ou cliente nos envios externos.</p>
                 ) : (
@@ -2326,10 +2146,7 @@ export function ConfiguracoesContent() {
                     <p className="text-xs text-muted-foreground">Selecione equipes, funcionários avulsos ou ambos para definir quem recebe a notificação.</p>
                   </>
                 )}
-                <div className="flex items-center gap-2">
-                  <Switch checked={ruleForm.isActive} onCheckedChange={(checked) => setRuleForm({ ...ruleForm, isActive: checked })} />
-                  <Label>Regra ativa</Label>
-                </div>
+                <NotificationRuleStatus checked={ruleForm.isActive} onChange={(isActive) => setRuleForm({ ...ruleForm, isActive })} />
                   </div>
                 </div>
                 <DialogFooter className="px-6 pb-6 pt-3">

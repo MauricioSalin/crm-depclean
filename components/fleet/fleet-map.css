@@ -1,0 +1,42 @@
+.fleet-map-popup {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 16px;
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: visible;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 0.2);
+  z-index: 300;
+}
+
+.fleet-map-popup::after {
+  content: "";
+  position: absolute;
+  left: var(--fleet-popup-arrow);
+  width: 12px;
+  height: 12px;
+  background: var(--background);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.fleet-map-popup[data-side="top"]::after { bottom: -6px; }
+.fleet-map-popup[data-side="bottom"]::after { top: -6px; }
+
+.fleet-map-popup-content {
+  max-height: calc(100dvh - 50px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.fleet-map-popup-content::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}

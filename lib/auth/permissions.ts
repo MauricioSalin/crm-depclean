@@ -9,6 +9,8 @@ const ALWAYS_ALLOWED_PATHS = [
   "/logout",
   "/notificacoes",
   "/perfil",
+  "/portal",
+  "/frotas",
 ]
 
 type RoutePermissionRule = {

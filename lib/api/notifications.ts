@@ -9,6 +9,7 @@ export type NotificationRecord = Omit<Notification, "sentAt" | "readAt" | "creat
 }
 
 export type PushSubscriptionPayload = {
+  portal?: "crm" | "frotas"
   endpoint: string
   expirationTime?: number | null
   keys: {

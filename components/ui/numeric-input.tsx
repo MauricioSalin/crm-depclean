@@ -9,6 +9,7 @@ type NumericInputProps = Omit<
   "inputMode" | "onChange" | "type" | "value"
 > & {
   allowDecimal?: boolean
+  allowNegative?: boolean
   allowEmpty?: boolean
   onEmpty?: () => void
   onValueChange: (value: number) => void
@@ -19,17 +20,18 @@ function toNumericText(value: NumericInputProps["value"]) {
   return value === null || value === undefined ? "" : String(value)
 }
 
-function sanitizeNumericText(value: string, allowDecimal: boolean) {
-  if (!allowDecimal) return value.replace(/\D/g, "")
+function sanitizeNumericText(value: string, allowDecimal: boolean, allowNegative: boolean) {
+  const sign = allowNegative && value.trimStart().startsWith("-") ? "-" : ""
+  if (!allowDecimal) return sign + value.replace(/\D/g, "")
 
   const sanitized = value.replace(/[^\d.,]/g, "")
   const separatorIndex = sanitized.search(/[.,]/)
-  if (separatorIndex < 0) return sanitized
+  if (separatorIndex < 0) return sign + sanitized
 
   const integerPart = sanitized.slice(0, separatorIndex)
   const separator = sanitized[separatorIndex]
   const decimalPart = sanitized.slice(separatorIndex + 1).replace(/[.,]/g, "")
-  return `${integerPart}${separator}${decimalPart}`
+  return `${sign}${integerPart}${separator}${decimalPart}`
 }
 
 function parseNumericText(value: string) {
@@ -47,6 +49,7 @@ const NumericInput = React.forwardRef<HTMLInputElement, NumericInputProps>(
   (
     {
       allowDecimal = false,
+      allowNegative = false,
       allowEmpty = false,
       max,
       min,
@@ -72,7 +75,7 @@ const NumericInput = React.forwardRef<HTMLInputElement, NumericInputProps>(
     const maximum = parseBound(max)
 
     const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-      const nextDraft = sanitizeNumericText(event.target.value, allowDecimal)
+      const nextDraft = sanitizeNumericText(event.target.value, allowDecimal, allowNegative)
       setDraft(nextDraft)
 
       if (!nextDraft) {
@@ -115,8 +118,8 @@ const NumericInput = React.forwardRef<HTMLInputElement, NumericInputProps>(
       <Input
         {...props}
         ref={ref}
-        type="tel"
-        inputMode={allowDecimal ? "decimal" : "numeric"}
+        type={allowNegative ? "text" : "tel"}
+        inputMode={allowNegative ? "text" : allowDecimal ? "decimal" : "numeric"}
         min={min}
         max={max}
         value={draft}

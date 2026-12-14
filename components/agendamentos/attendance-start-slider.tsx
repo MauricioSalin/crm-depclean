@@ -7,6 +7,8 @@ import { Loader2, Play, Square } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface AttendanceStartSliderProps {
+  label?: string
+  submittingLabel?: string
   action?: "start" | "finish"
   compact?: boolean
   disabled?: boolean
@@ -20,6 +22,8 @@ const SLIDER_HORIZONTAL_PADDING = 16
 const DEFAULT_COMPLETE_OFFSET = 320 - HANDLE_WIDTH - 12
 
 export function AttendanceStartSlider({
+  label,
+  submittingLabel: customSubmittingLabel,
   action = "start",
   compact = false,
   disabled = false,
@@ -32,8 +36,8 @@ export function AttendanceStartSlider({
   const [completeOffset, setCompleteOffset] = useState(DEFAULT_COMPLETE_OFFSET)
   const containerRef = useRef<HTMLDivElement>(null)
   const submitting = externalSubmitting || isSubmitting
-  const idleLabel = action === "finish" ? "Encerrar atendimento" : "Iniciar atendimento"
-  const submittingLabel = action === "finish" ? "Encerrando atendimento..." : "Iniciando atendimento..."
+  const idleLabel = label ?? (action === "finish" ? "Encerrar atendimento" : "Iniciar atendimento")
+  const submittingLabel = customSubmittingLabel ?? (action === "finish" ? "Encerrando atendimento..." : "Iniciando atendimento...")
   const handleWidth = compact ? 36 : HANDLE_WIDTH
   const horizontalPadding = compact ? 12 : SLIDER_HORIZONTAL_PADDING
   const x = useMotionValue(0)
@@ -89,6 +93,8 @@ export function AttendanceStartSlider({
       </div>
 
       <motion.button
+        aria-label={idleLabel}
+        disabled={disabled || submitting || isCompleted}
         type="button"
         drag={disabled || submitting || isCompleted ? false : "x"}
         dragConstraints={{ left: 0, right: completeOffset }}

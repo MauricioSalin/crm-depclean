@@ -13,6 +13,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils"
 
 type DatePickerProps = {
+  id?: string
   value?: Date | null
   onChange?: (date: Date | undefined) => void
   placeholder?: string
@@ -25,6 +26,7 @@ type DatePickerProps = {
 }
 
 export function DatePicker({
+  id,
   value,
   onChange,
   placeholder = "Selecionar data",
@@ -46,6 +48,7 @@ export function DatePicker({
     >
       <PopoverTrigger asChild>
         <Button
+          id={id}
           type="button"
           variant="outline"
           aria-label={ariaLabel}

@@ -7,6 +7,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { documentCanvasBlob, documentImageSize } from "@/lib/document-scanner"
 
 interface CameraCaptureDialogProps {
+  title?: string
+  description?: string
   open: boolean
   onOpenChange: (open: boolean) => void
   onCapture: (file: File) => void
@@ -22,7 +24,7 @@ function cameraErrorMessage(error: unknown) {
   return "Não foi possível abrir a câmera aqui. Verifique a permissão da câmera ou atualize o navegador e tente novamente."
 }
 
-export function CameraCaptureDialog({ open, onOpenChange, onCapture }: CameraCaptureDialogProps) {
+export function CameraCaptureDialog({ open, onOpenChange, onCapture, title = "Câmera do atendimento", description = "Fotografe diretamente no agendamento. A foto não será salva na galeria do celular." }: CameraCaptureDialogProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const versionRef = useRef(0)
@@ -125,8 +127,8 @@ export function CameraCaptureDialog({ open, onOpenChange, onCapture }: CameraCap
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Câmera do atendimento</DialogTitle>
-          <DialogDescription>Fotografe diretamente no agendamento. A foto não será salva na galeria do celular.</DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <video ref={videoRef} autoPlay playsInline muted aria-label="Prévia da câmera" className="max-h-[60dvh] w-full rounded-xl bg-black object-contain"
           onLoadedData={() => setReady(Boolean(streamRef.current))} />

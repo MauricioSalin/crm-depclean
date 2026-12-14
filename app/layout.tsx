@@ -25,13 +25,11 @@ export const metadata: Metadata = {
   title: "Depclean CRM - Sistema de Gestão Operacional",
   description: APP_DESCRIPTION,
   generator: "v0.app",
-  manifest: "/manifest.webmanifest",
   formatDetection: {
     telephone: false,
   },
   appleWebApp: {
     capable: true,
-    title: APP_NAME,
     statusBarStyle: "default",
   },
   icons: {

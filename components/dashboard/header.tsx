@@ -42,6 +42,20 @@ interface HeaderProps {
   filters?: ReactNode
   hasFilters?: boolean
   showDivider?: boolean
+  portal?: {
+    name: string
+    role: string
+    email?: string
+    avatar?: string
+    search: ReactNode
+    menu: ReactNode
+    notifications: Array<{ id: string; title: string; message: string; type: string; isRead: boolean }>
+    notificationsHref: string
+    onMarkRead: (id: string) => void
+    onOpenNotification: (id: string) => void
+    onRefresh: () => void
+    onLogout: () => void
+  }
 }
 
 const getNotificationDotColor = (type: string) => {
@@ -65,7 +79,7 @@ const getNotificationDotColor = (type: string) => {
   return colorMap[type] || "bg-primary"
 }
 
-export function Header({ title, description, titleAddon, headerActions, actions, viewToggle, filters, hasFilters = false, showDivider = false }: HeaderProps) {
+export function Header({ title, description, titleAddon, headerActions, actions, viewToggle, filters, hasFilters = false, showDivider = false, portal }: HeaderProps) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -82,12 +96,13 @@ export function Header({ title, description, titleAddon, headerActions, actions,
   const notificationsQuery = useQuery({
     queryKey: ["notifications"],
     queryFn: listNotifications,
-    enabled: mounted && hasSession,
+    enabled: mounted && hasSession && !portal,
     staleTime: 15_000,
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   })
-  const notifs = notificationsQuery.data?.data ?? []
+  const notifs = portal?.notifications ?? notificationsQuery.data?.data ?? []
+  const displayUser = portal ?? currentUser
   const unreadNotifications = notifs.filter((n) => !n.isRead)
   const effectiveHeaderActions = headerActions ?? actions
   const canViewTemplates = hasAnyPermission(currentUser, ["templates_view", "templates_manage"])
@@ -132,6 +147,7 @@ export function Header({ title, description, titleAddon, headerActions, actions,
   }, [notificationsMenuOpen])
 
   const markAsRead = (id: string) => {
+    if (portal) return portal.onMarkRead(id)
     markAsReadMutation.mutate(id)
   }
 
@@ -144,7 +160,9 @@ export function Header({ title, description, titleAddon, headerActions, actions,
     if (!notification.isRead) {
       markAsRead(notification.id)
     }
-    router.push(getNotificationHref(notification, currentHref))
+    if (portal) return portal.onOpenNotification(notification.id)
+    const record = notificationsQuery.data?.data.find((item) => item.id === notification.id)
+    if (record) router.push(getNotificationHref(record, currentHref))
   }
 
   const handleLogout = () => {
@@ -152,13 +170,14 @@ export function Header({ title, description, titleAddon, headerActions, actions,
     setIsLoggingOut(true)
     clearSession()
     queryClient.clear()
+    if (portal) return portal.onLogout()
     router.replace("/login")
   }
 
   return (
     <>
       <div className="h-[68px] shrink-0" aria-hidden="true" />
-      <div className={`fixed inset-x-0 top-0 z-[80] border-b border-transparent bg-background/95 px-3 pb-4 pt-4 backdrop-blur-sm md:px-4 lg:left-60 lg:px-5 ${showDivider ? "[&:not(:first-child)]:border-border/50" : ""}`}>
+      <div data-slot="dashboard-toolbar" className={`fixed inset-x-0 top-0 z-[80] border-b border-transparent bg-background/95 px-3 pb-4 pt-4 backdrop-blur-sm md:px-4 lg:left-60 lg:px-5 ${showDivider ? "[&:not(:first-child)]:border-border/50" : ""}`}>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-1">
             {mounted ? <MobileNav /> : <div className="h-9 w-9 shrink-0" aria-hidden="true" />}
@@ -174,7 +193,7 @@ export function Header({ title, description, titleAddon, headerActions, actions,
               {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
             </Button>
 
-            <GlobalSearch />
+            {portal ? portal.search : <GlobalSearch />}
           </div>
 
           <div className="flex items-center gap-1.5 md:gap-2">
@@ -202,7 +221,10 @@ export function Header({ title, description, titleAddon, headerActions, actions,
                   open={notificationsMenuOpen}
                   onOpenChange={(open) => {
                     setNotificationsMenuOpen(open)
-                    if (open) void notificationsQuery.refetch()
+                    if (open) {
+                      if (portal) portal.onRefresh()
+                      else void notificationsQuery.refetch()
+                    }
                   }}
                 >
                   <DropdownMenuTrigger asChild>
@@ -271,7 +293,7 @@ export function Header({ title, description, titleAddon, headerActions, actions,
                     </div>
                     <DropdownMenuSeparator className="my-0" />
                     <div className="shrink-0 p-1">
-                    <Link href="/notificacoes">
+                    <Link href={portal?.notificationsHref ?? "/notificacoes"}>
                       <DropdownMenuItem className="text-center justify-center text-foreground font-medium cursor-pointer">
                         Ver todas
                       </DropdownMenuItem>
@@ -288,9 +310,9 @@ export function Header({ title, description, titleAddon, headerActions, actions,
                       className="flex items-center gap-2 pl-2 md:pl-3 border-l border-border cursor-pointer hover:opacity-80 transition-opacity"
                     >
                       <Avatar className="h-7 w-7 md:h-8 md:w-8 ring-2 ring-primary/20 transition-all duration-300 hover:ring-primary/40">
-                        <AvatarImage src={resolveAvatarUrl(currentUser?.avatar)} alt={currentUser?.name || "Usuário"} />
+                        <AvatarImage src={resolveAvatarUrl(displayUser?.avatar)} alt={displayUser?.name || "Usuário"} />
                         <AvatarFallback className="text-xs">
-                          {(currentUser?.name || "Usuário")
+                          {(displayUser?.name || "Usuário")
                             .split(" ")
                             .slice(0, 2)
                             .map((part) => part[0])
@@ -299,9 +321,9 @@ export function Header({ title, description, titleAddon, headerActions, actions,
                         </AvatarFallback>
                       </Avatar>
                       <div className="hidden text-left text-xs sm:block">
-                        <p className="font-semibold text-foreground">{currentUser?.name ?? "Usuário"}</p>
+                        <p className="font-semibold text-foreground">{displayUser?.name ?? "Usuário"}</p>
                         <p className="text-[10px] text-muted-foreground">
-                          {currentUser?.role ?? currentUser?.permissionProfileName ?? "Perfil"}
+                          {portal?.role ?? currentUser?.role ?? currentUser?.permissionProfileName ?? "Perfil"}
                         </p>
                       </div>
                     </button>
@@ -309,12 +331,12 @@ export function Header({ title, description, titleAddon, headerActions, actions,
                   <DropdownMenuContent align="end" className="w-56">
                     <DropdownMenuLabel className="font-normal">
                       <div className="flex flex-col space-y-1">
-                        <p className="text-sm font-medium">{currentUser?.name ?? "Usuário"}</p>
-                        <p className="text-xs text-muted-foreground">{currentUser?.email ?? ""}</p>
+                        <p className="text-sm font-medium">{displayUser?.name ?? "Usuário"}</p>
+                        <p className="text-xs text-muted-foreground">{displayUser?.email ?? ""}</p>
                       </div>
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <Link href="/perfil">
+                    {portal ? portal.menu : <><Link href="/perfil">
                       <DropdownMenuItem className="cursor-pointer">
                         <User className="mr-2 h-4 w-4" />
                         Perfil
@@ -344,6 +366,7 @@ export function Header({ title, description, titleAddon, headerActions, actions,
                         </DropdownMenuItem>
                       </Link>
                     ) : null}
+                    </>}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       className="cursor-pointer"

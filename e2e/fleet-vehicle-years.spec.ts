@@ -1,0 +1,35 @@
+import { test, expect } from "@playwright/test"
+import { readFileSync } from "node:fs"
+import path from "node:path"
+
+for (const width of [1440, 390]) test(`fabricação e modelo permanecem separados ao salvar o veículo ${width}px`, async ({ page }) => {
+  test.setTimeout(90000)
+  await page.setViewportSize({ width, height: 900 })
+  const accounts = JSON.parse(readFileSync(path.resolve("../api-depclean/tmp/fleet-preview-access.json"), "utf8"))
+  const account = accounts.find((item: any) => item.role === "admin")
+  await page.goto("/login?portal=frotas")
+  await page.getByLabel("E-mail ou CPF", { exact: true }).fill(account.email)
+  await page.getByRole("button", { name: "Avançar", exact: true }).click()
+  await page.getByLabel("Senha", { exact: true }).fill(account.password)
+  await page.getByRole("button", { name: "Entrar", exact: true }).click()
+  await expect(page).toHaveURL(/\/frotas$/, { timeout: 60000 })
+  await page.goto("/frotas/veiculos/vehicle-PRO1H55")
+  await expect(page.getByText("2018 / 2019", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Editar veículo", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByLabel("Ano de fabricação", { exact: true })).toHaveValue("2018")
+  await expect(dialog.getByLabel("Ano do modelo", { exact: true })).toHaveValue("2019")
+  await dialog.getByLabel("Ano do modelo", { exact: true }).scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `test-results/fleet-vehicle-years-${width}.png` })
+  await dialog.getByRole("button", { name: "Continuar", exact: true }).click()
+  const saved = page.waitForResponse(response => response.request().method() === "PATCH" && response.url().endsWith("/fleet/vehicles/vehicle-PRO1H55"))
+  await dialog.getByRole("button", { name: "Salvar", exact: true }).click()
+  const response = await saved
+  expect(response.ok()).toBe(true)
+  const payload = response.request().postDataJSON()
+  expect(payload.year).toBe(2018)
+  expect(payload.details.modelYear).toBe(2019)
+  await expect(dialog).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByText("2018 / 2019", { exact: true })).toBeVisible()
+})
