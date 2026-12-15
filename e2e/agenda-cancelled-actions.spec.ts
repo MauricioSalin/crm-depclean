@@ -6,7 +6,7 @@ import { installAuthenticatedSession } from "./support/session"
 const cancelledSchedule = {
   ...scheduleFixture,
   status: "cancelled",
-  cancellationReason: "Cancelado para validar as ações disponíveis.",
+  cancellationReason: "Portaria fechada.\n\nAguardar novo contato.",
 }
 
 test.beforeEach(async ({ page }) => {
@@ -44,5 +44,6 @@ test("não oferece edição para agendamento cancelado no card nem nos detalhes"
   await scheduleCard.getByText(cancelledSchedule.clientName, { exact: true }).click()
 
   await expect(page.getByText("Motivo do cancelamento", { exact: true })).toBeVisible()
+  expect(await page.getByText(cancelledSchedule.cancellationReason).innerText()).toBe(cancelledSchedule.cancellationReason)
   await expect(page.getByRole("button", { name: "Editar agendamento", exact: true })).toHaveCount(0)
 })

@@ -526,7 +526,7 @@ export function ScheduleDetailsDialog({
           <p className="text-xs font-medium uppercase tracking-wide text-foreground/75">
             Observações do atendimento
           </p>
-          <p className="mt-1 whitespace-pre-wrap text-foreground">
+          <p className="mt-1 whitespace-pre-wrap break-words text-foreground">
             {execution.serviceReport?.trim() || "Nenhuma observação registrada."}
           </p>
         </div>
@@ -944,7 +944,7 @@ export function ScheduleDetailsDialog({
                     <OctagonX className="h-4 w-4" />
                     Motivo do cancelamento
                   </div>
-                  <p className="text-sm text-red-700/80">
+                  <p className="whitespace-pre-wrap break-words text-sm text-red-700/80">
                     {schedule.cancellationReason || "Motivo não informado."}
                   </p>
                 </div>

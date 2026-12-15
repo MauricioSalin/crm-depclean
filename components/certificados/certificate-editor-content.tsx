@@ -304,7 +304,7 @@ export function CertificateEditorContent({
                   {context.schedule.datesText || `${formatDate(context.schedule.date)} às ${context.schedule.time || "--:--"}`}
                 </p>
                 <p>{context.unit.address}</p>
-                {context.schedule.serviceReport ? <p>{context.schedule.serviceReport}</p> : null}
+                {context.schedule.serviceReport ? <p className="whitespace-pre-wrap break-words">{context.schedule.serviceReport}</p> : null}
               </div>
             </div>
 
