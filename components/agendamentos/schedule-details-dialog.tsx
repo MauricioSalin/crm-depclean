@@ -978,7 +978,7 @@ export function ScheduleDetailsDialog({
               {schedule.notes ? (
                 <div className="rounded-2xl border p-4 md:col-span-2">
                   <div className="mb-2 text-sm font-medium">Observações do agendamento</div>
-                  <p className="text-sm text-muted-foreground">{schedule.notes}</p>
+                  <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{schedule.notes}</p>
                 </div>
               ) : null}
 

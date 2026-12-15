@@ -3,6 +3,56 @@ import { expect, test } from "@playwright/test"
 import { installApiMock, scheduleFixture } from "./support/api-mock"
 import { E2E_USER, installAuthenticatedSession } from "./support/session"
 
+test("mantém as linhas e os parágrafos das observações ao salvar e reabrir o agendamento", async ({ page }) => {
+  await installAuthenticatedSession(page)
+  await installApiMock(page)
+  const schedule = {
+    ...scheduleFixture, isManual: true, contractId: "", contractServiceId: "", contractServiceIds: [],
+    billable: false, value: 0, billingDueDate: "", status: "completed",
+  }
+  const notes = [
+    "Programação de limpeza",
+    "",
+    "12/01 - Reservatório de fibra",
+    "13/01 - Parte inferior da torre",
+    "14/01 - Parte superior da torre",
+    "",
+    "Necessário caminhão para as áreas da torre.",
+  ].join("\n")
+  await page.route("**/api/v1/schedules**", async (route) => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname
+    if (path === "/api/v1/schedules" && req.method() === "GET") {
+      return route.fulfill({ json: { success: true, data: [schedule] } })
+    }
+    if (path === "/api/v1/schedules/" + schedule.id) {
+      if (req.method() === "PATCH") schedule.notes = req.postDataJSON().notes
+      return route.fulfill({ json: { success: true, data: schedule } })
+    }
+    return route.fallback()
+  })
+
+  await page.goto("/agendamentos")
+  const actions = page.getByRole("button", { name: `Abrir ações do agendamento de ${schedule.clientName}` })
+  await actions.click()
+  await page.getByRole("menuitem", { name: "Editar", exact: true }).click()
+  const editor = page.getByRole("dialog", { name: "Editar atendimento avulso" })
+  await editor.getByPlaceholder("Observações sobre o agendamento").fill(notes)
+  await editor.getByRole("button", { name: "Salvar", exact: true }).click()
+  await expect.poll(() => schedule.notes).toBe(notes)
+  await page.reload()
+  await actions.click()
+  await page.getByRole("menuitem", { name: "Visualizar", exact: true }).click()
+  const details = page.getByRole("dialog")
+  await expect(details.getByText("Observações do agendamento", { exact: true })).toBeVisible()
+  const paragraph = details.locator("p").filter({ hasText: "Programação de limpeza" })
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await paragraph.innerText()).toBe(notes)
+    expect(await paragraph.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+})
+
 test("visualizar e abrir por link usam os anexos quando o atendimento já iniciou", async ({ page }) => {
   const restrictedUser = {
     ...E2E_USER,
