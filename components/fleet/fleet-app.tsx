@@ -996,7 +996,7 @@ function VehicleProfile({
             {v.details.notes && (
               <div>
                 <p className="text-xs text-muted-foreground">Observação</p>
-                <p className="mt-1 text-sm">{v.details.notes}</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm">{v.details.notes}</p>
               </div>
             )}
           </CardContent>

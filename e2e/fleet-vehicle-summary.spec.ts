@@ -6,6 +6,7 @@ for (const width of [1440, 390]) test(`ficha mostra o motorista responsável e a
   await page.setViewportSize({ width, height: 900 })
   await installAuthenticatedSession(page)
   await installApiMock(page)
+  const notes = "Usar o acesso lateral.\n\nChave na portaria."
   const me = { id: E2E_USER.id, name: E2E_USER.name, dashboard: "admin", permissions: ["vehicles.view", "trips.view", "fuels.view"], profileId: "fleet-admin" }
   let responsibleDriverName: string | null = "Responsável selecionado no formulário"
   let fuels = [
@@ -18,7 +19,7 @@ for (const width of [1440, 390]) test(`ficha mostra o motorista responsável e a
     if (new URL(route.request().url()).pathname.endsWith("/session")) return route.fulfill({ json: { success: true, data: me } })
     return route.fulfill({ json: { success: true, data: {
       me,
-      vehicles: [{ id: "v1", typeId: "heavy", plate: "ABC1D23", model: "Caminhão", year: 2020, color: "Branco", details: { responsibleDriverId: responsibleDriverName ? "driver-responsible" : null, notes: "Dados consultados pela placa." }, responsibleDriverName, detailsRevision: 0, telemetry: null, activeTrip: null }],
+      vehicles: [{ id: "v1", typeId: "heavy", plate: "ABC1D23", model: "Caminhão", year: 2020, color: "Branco", details: { responsibleDriverId: responsibleDriverName ? "driver-responsible" : null, notes }, responsibleDriverName, detailsRevision: 0, telemetry: null, activeTrip: null }],
       types: [{ id: "heavy", name: "Caminhão" }], configs: [],
       trips: [{ id: "trip1", vehicleId: "v1", driverId: "driver-frequent", driverName: "Motorista do histórico", status: "completed", startedAt: "2026-11-16T12:00:00Z", endedAt: "2026-11-16T13:00:00Z", incidents: [] }],
       records: new URL(route.request().url()).searchParams.get("part") === "fuels" ? fuels : [], integration: { configured: false, mode: "read_only", commandsEnabled: false, units: [], error: "" },
@@ -28,7 +29,7 @@ for (const width of [1440, 390]) test(`ficha mostra o motorista responsável e a
   const label = page.getByText("Motorista responsável", { exact: true })
   await expect(label.locator("..")).toContainText(responsibleDriverName!)
   await expect(page.getByText("Motoristas frequentes", { exact: true })).toHaveCount(0)
-  await expect(page.getByText("Observação", { exact: true }).locator("..")).toContainText("Dados consultados pela placa.")
+  expect(await page.getByText(notes).innerText()).toBe(notes)
   const lastFuel = page.getByText("Último abastecimento", { exact: true }).locator("..")
   await expect(lastFuel).toContainText("16/11/2026, 09:00")
   await expect(page.getByText("Nível no tanque", { exact: true })).toHaveCount(0)

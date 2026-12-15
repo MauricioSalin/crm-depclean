@@ -4,6 +4,7 @@ import { installApiMock } from "./support/api-mock"
 
 const stages = ["waiting", "approved", "in_progress", "completed"]
 const labels = ["Aguardando", "Aprovada", "Em andamento", "Concluída"]
+const openingNotes = "Inspeção solicitada pelo motorista.\n\nVerificar o freio traseiro."
 
 async function setup(page: Page, canEdit = true) {
   await installAuthenticatedSession(page)
@@ -13,7 +14,7 @@ async function setup(page: Page, canEdit = true) {
     id: `request-${status}`, kind: "requests", name: `Inspeção de teste local · ${status}`, vehicleId: "vehicle-request", status,
     revision: 1, createdAt: "2026-11-13T04:00:00Z", updatedAt: "2026-11-13T04:32:00Z",
     data: { timeline: [
-      { id: "opened", author: "Motorista Frotas", at: "2026-11-13T04:00:00Z", status: "waiting", text: "Inspeção solicitada pelo motorista.", attachments: [] },
+      { id: "opened", author: "Motorista Frotas", at: "2026-11-13T04:00:00Z", status: "waiting", text: openingNotes, attachments: [] },
       ...(status === "waiting" ? [] : [{ id: "updated", author: "Administrador Frotas", at: "2026-11-13T04:32:00Z", status, text: "Atualização registrada.", attachments: [] }]),
     ] },
   }))
@@ -49,7 +50,7 @@ for (const width of [1440, 390, 320]) test(`timeline integra etapas futuras e ma
     await expect(body.getByText(/Atualizada em/)).toHaveCount(0)
     await expect(body.locator(".border-t")).toHaveCount(0)
     const timeline = dialog.getByRole("list", { name: "Timeline da solicitação", exact: true })
-    await expect(timeline.getByText("Inspeção solicitada pelo motorista.", { exact: true })).toBeVisible()
+    expect(await timeline.getByText(openingNotes).innerText()).toBe(openingNotes)
     const current = stages.indexOf(record.status)
     const future = current < 0 ? [] : labels.slice(current + 1)
     await expect(timeline.locator('[aria-label$=" · Etapa futura"]')).toHaveCount(future.length)

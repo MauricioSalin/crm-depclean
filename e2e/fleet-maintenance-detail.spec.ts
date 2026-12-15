@@ -78,7 +78,7 @@ test("detalhe mantém valor zero, observações, previsão e acesso aos anexos p
   const dialog = page.getByRole("dialog", { name: "Detalhes da manutenção", exact: true })
   await expect(dialog.getByText("R$ 1.250,50", { exact: true })).toBeVisible()
   await expect(dialog.getByText("0", { exact: true })).toBeVisible()
-  await expect(dialog.getByText("Conferência finalizada.", { exact: false })).toBeVisible()
+  expect(await dialog.getByText("Conferência finalizada.", { exact: false }).innerText()).toBe("Conferência finalizada.\nVeículo liberado para uso.")
   await expect(dialog.getByRole("region", { name: "Próxima previsão", exact: true })).toContainText("16/05/2027")
   for (const name of ["nota-fiscal.pdf", "inspecao.jpg"]) {
     const link = dialog.getByRole("link", { name, exact: true })
