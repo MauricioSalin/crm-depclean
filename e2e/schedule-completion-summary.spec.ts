@@ -520,7 +520,7 @@ test("conclui o atendimento com motorista opcional, ajudantes e observações", 
   const mtrNumberInput = page.getByLabel("MTR", { exact: true })
   await expect(mtrNumberInput).toHaveAttribute("type", "tel")
   await expect(mtrNumberInput).toHaveAttribute("placeholder", "001234567890")
-  const disposalTypeInput = page.getByRole("combobox", { name: "Selecione o tipo de descarte" })
+  const disposalTypeInput = page.getByRole("group", { name: "Descarte", exact: true })
   const mtrNumberBox = await mtrNumberInput.boundingBox()
   const disposalTypeBox = await disposalTypeInput.boundingBox()
   expect(mtrNumberBox && disposalTypeBox && disposalTypeBox.y < mtrNumberBox.y).toBe(true)
@@ -530,14 +530,14 @@ test("conclui o atendimento com motorista opcional, ajudantes e observações", 
   await page.getByLabel("MTR 2", { exact: true }).fill("009876543210")
   await page.getByRole("button", { name: "Adicionar MTR", exact: true }).click()
   await page.getByRole("button", { name: "Remover MTR 3", exact: true }).click()
-  await page.getByRole("combobox", { name: "Selecione o tipo de descarte" }).click()
-  await page.getByRole("option", { name: "Fossa", exact: true }).click()
+  await expect(page.getByRole("radio", { name: "Fossa", exact: true })).toBeVisible()
+  await page.getByRole("radio", { name: "Gordura", exact: true }).check()
   await page.getByRole("combobox", { name: "Selecione a estação" }).click()
-  await page.getByRole("option", { name: /ACQUA SERVIÇOS DE TRATAMENTO DE EFLUENTES.*R\$ 20,00/ }).click()
+  await page.getByRole("option", { name: /ACQUA SERVIÇOS DE TRATAMENTO DE EFLUENTES.*R\$ 50,00/ }).click()
   const disposalQuantityInput = page.getByLabel("Quantidade (M³) *")
   await expect(disposalQuantityInput).toHaveAttribute("placeholder", "2,5")
   await disposalQuantityInput.fill("2,5")
-  const disposalValueBox = page.getByText("Valor: R$ 50,00", { exact: true })
+  const disposalValueBox = page.getByText("Valor: R$ 125,00", { exact: true })
   await expect(disposalValueBox).toBeVisible()
   await expect(disposalValueBox).toHaveCSS("border-top-width", "0px")
   await page.getByLabel("Observações").fill("Atendimento concluído sem intercorrências.")
@@ -554,7 +554,7 @@ test("conclui o atendimento com motorista opcional, ajudantes e observações", 
     serviceReport: "Atendimento concluído sem intercorrências.",
     vehiclePlates: ["ABC1D23"],
     disposalMtrNumbers: ["001234567890", "009876543210"],
-    disposalType: "fossa",
+    disposalType: "gordura",
     disposalStationId: "acqua-servicos",
     disposalQuantityM3: 2.5,
   })

@@ -226,28 +226,27 @@ export function AttendanceCompletionFields({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor={`${idPrefix}-disposal-type`}>Descarte</Label>
-        <SearchableSelect
-          id={`${idPrefix}-disposal-type`}
-          value={disposalType || "none"}
-          onValueChange={(value) => {
-            const nextType = value === "none" ? "" : value as ScheduleDisposalType
-            onDisposalTypeChange(nextType)
-            onDisposalStationIdChange("")
-            onDisposalQuantityM3Change(null)
-            if (!nextType) onDisposalMtrNumberChange("")
-          }}
-          options={[
-            { value: "none", label: "Sem descarte" },
-            ...disposalTypes.map((type) => ({ value: type.id, label: type.name })),
-          ]}
-          includeAll={false}
-          placeholder="Selecione o tipo de descarte"
-          searchPlaceholder="Buscar tipo..."
-          emptyMessage="Nenhum tipo encontrado."
-          className="w-full"
-          disabled={disabled || disposals.isLoading || disposals.isError}
-        />
+        <fieldset className="space-y-2" disabled={disabled || disposals.isLoading || disposals.isError}>
+          <legend className="text-sm font-medium">Descarte</legend>
+          <div className="flex flex-wrap gap-2">
+            {[{ id: "", name: "Sem descarte" }, ...disposalTypes].map((type) => (
+              <label key={type.id} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm">
+                <input
+                  type="radio"
+                  name={`${idPrefix}-disposal-type`}
+                  checked={disposalType === type.id}
+                  onChange={() => {
+                    onDisposalTypeChange(type.id)
+                    onDisposalStationIdChange("")
+                    onDisposalQuantityM3Change(null)
+                    if (!type.id) onDisposalMtrNumberChange("")
+                  }}
+                />
+                {type.name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         {disposals.isError ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar os descartes. <button type="button" className="underline" onClick={() => void disposals.refetch()}>Tentar novamente</button></p> : null}
       </div>
 
