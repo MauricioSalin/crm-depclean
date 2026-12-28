@@ -104,3 +104,38 @@ test("libera a baixa quando o upload fica sem resposta", async ({ page }) => {
     releaseFirstUpload()
   }
 })
+
+test("retoma o vídeo do painel pela parte interrompida", async ({ page }) => {
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())
+  let schedule = { ...scheduleFixture, date, status: "in_progress", completionStartDate: date, completionStartTime: "08:00", naAttachments: [] as ScheduleNaAttachmentRecord[] }
+  const attempts: number[] = []
+  const size = 2 * 1024 * 1024 + 64
+  await installAuthenticatedSession(page)
+  await installApiMock(page)
+  await page.route("**/api/v1/schedules**", async route => {
+    const url = new URL(route.request().url())
+    if (url.pathname.includes("/na-parts/")) {
+      const tail = url.pathname.split("/").pop()!
+      if (/^\d+$/.test(tail)) {
+        attempts.push(Number(tail))
+        if (tail === "1" && attempts.length === 2) return route.abort("connectionreset")
+        return route.fulfill({ json: { success: true } })
+      }
+      expect(route.request().postDataJSON()).toEqual({ size })
+      schedule = { ...schedule, naAttachments: [
+        { fileName: "visita.mov", documentUrl: "/files/visita.mov", fileSize: size, mimeType: "video/quicktime" },
+      ] }
+      return route.fulfill({ json: { success: true, data: schedule } })
+    }
+    if (route.request().method() === "GET" && url.pathname.endsWith("/schedules")) {
+      return route.fulfill({ json: { success: true, data: [schedule] } })
+    }
+    if (url.pathname.endsWith(`/schedules/${schedule.id}`)) return route.fulfill({ json: { success: true, data: schedule } })
+    return route.fallback()
+  })
+  await page.goto("/")
+  await page.getByRole("region", { name: "Hoje", exact: true }).getByRole("button", { name: /Condomínio E2E/ }).click()
+  await page.getByTestId("schedule-attachment-file-input").setInputFiles({ name: "visita.mov", mimeType: "video/quicktime", buffer: Buffer.alloc(size) })
+  await expect(page.getByRole("button", { name: "Reproduzir visita.mov" })).toBeVisible()
+  expect(attempts).toEqual([0, 1, 1, 2])
+})

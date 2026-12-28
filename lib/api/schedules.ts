@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios"
 import { api } from "@/lib/api/client"
 import type { ScheduleDisposalRecord, ScheduleDisposalType } from "@/lib/schedule-disposal"
 import type { DisposalType } from "@/lib/schedule-disposal"
@@ -380,7 +381,42 @@ export async function deleteSchedule(id: string) {
   return response.data
 }
 
+const videoChunkSize = 1024 * 1024
+const videoUploads = new WeakMap<File, { scheduleId: string; uploadId: string; next: number }>()
+
+async function uploadVideoParts(id: string, file: File) {
+  let upload = videoUploads.get(file)
+  if (!upload || upload.scheduleId !== id) {
+    upload = { scheduleId: id, uploadId: crypto.randomUUID(), next: 0 }
+    videoUploads.set(file, upload)
+  }
+  const path = `/schedules/${id}/na-parts/${upload.uploadId}`
+  while (upload.next * videoChunkSize < file.size) {
+    const start = upload.next * videoChunkSize
+    const form = new FormData()
+    form.append("file", file.slice(start, start + videoChunkSize, file.type), file.name)
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await api.post(`${path}/${upload.next}`, form, { headers: { "Content-Type": "multipart/form-data" }, timeout: 120_000 })
+        break
+      } catch (error) {
+        if (!isAxiosError(error) || error.response) throw error
+        if (attempt >= 2) throw new Error("A conexão foi interrompida. Toque em Reenviar pendentes para continuar o vídeo.")
+        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)))
+      }
+    }
+    upload.next++
+  }
+  try {
+    const response = await api.post<{ success: true; data: ScheduleRecord }>(path, { size: file.size }, { timeout: 120_000 })
+    return response.data
+  } finally {
+    videoUploads.delete(file)
+  }
+}
+
 export async function uploadScheduleNa(id: string, file: File) {
+  if (file.size > videoChunkSize && (file.type.startsWith("video/") || /\.(mp4|mov|webm)$/i.test(file.name))) return uploadVideoParts(id, file)
   const formData = new FormData()
   formData.append("file", file)
 

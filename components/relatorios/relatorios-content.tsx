@@ -183,6 +183,10 @@ function normalizeReports(data?: Partial<ReportsAnalyticsRecord> | null): Report
   }
 }
 
+function reportMtrs(disposal: ReportsAnalyticsRecord["scheduleDetails"][number]["attendanceDisposal"]) {
+  return disposal?.mtrNumbers?.filter(Boolean).join(", ") || disposal?.mtrNumber || "Não informado"
+}
+
 function formatReportDate(value: string) {
   const date = parseCivilDate(value)
   return date ? date.toLocaleDateString("pt-BR") : "-"
@@ -1290,7 +1294,7 @@ export function RelatoriosContent() {
       detail.attendanceHelpers?.map((employee) => employee.name).join(", ") || "Nenhum ajudante informado",
       detail.attendanceVehiclePlate || "Não informada",
       detail.serviceReport?.trim() || "Nenhuma observação registrada",
-      detail.attendanceDisposal?.mtrNumber || "Não informado",
+      reportMtrs(detail.attendanceDisposal),
       detail.attendanceDisposal?.typeName ?? (detail.attendanceDisposal?.type === "fossa"
         ? "Fossa"
         : detail.attendanceDisposal?.type === "gordura"
@@ -1843,6 +1847,26 @@ export function RelatoriosContent() {
                 </CardContent>
               </Card>
             </div>
+
+            <Card>
+              <CardHeader><CardTitle>Conferência de MTRs</CardTitle></CardHeader>
+              <CardContent className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead><tr>{["Data", "Cliente", "Serviço", "MTR", "Quantidade", "Estação"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead>
+                  <tbody>{reports.scheduleDetails.filter(detail => detail.attendanceDisposal).map(detail => (
+                    <tr key={detail.id} className="border-t">
+                      <td className="whitespace-nowrap p-2">{formatReportDate(detail.completionStartDate || detail.scheduledDate)}</td>
+                      <td className="p-2">{detail.clientName}</td>
+                      <td className="p-2">{detail.serviceNames.join(", ")}</td>
+                      <td className="p-2">{reportMtrs(detail.attendanceDisposal)}</td>
+                      <td className="whitespace-nowrap p-2">{detail.attendanceDisposal?.quantityM3} m³</td>
+                      <td className="p-2">{detail.attendanceDisposal?.stationName}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+                {!reports.scheduleDetails.some(detail => detail.attendanceDisposal) && <p className="p-2 text-sm text-muted-foreground">Nenhum descarte no período selecionado.</p>}
+              </CardContent>
+            </Card>
 
             <Card data-report-chart="analise-operacional-servicos">
               <CardHeader>

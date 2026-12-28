@@ -64,7 +64,7 @@ test("exporta o planejamento e todas as informações da execução por agendame
             attendanceHelpers: [{ id: "helper-e2e", name: "Ajudante E2E" }],
             attendanceVehiclePlate: "ABC1D23",
             attendanceDisposal: {
-              mtrNumber: "001234567890",
+              mtrNumbers: ["001234567890", "000000000123"],
               type: "fossa",
               stationId: "tratho-efluentes",
               stationName: "TRATHO EFLUENTES",
@@ -89,6 +89,7 @@ test("exporta o planejamento e todas as informações da execução por agendame
   })
 
   await page.goto("/relatorios?tab=services")
+  await expect(page.getByRole("cell", { name: "001234567890, 000000000123" })).toBeVisible()
   const downloadPromise = Promise.race([
     page.waitForEvent("download"),
     page.waitForEvent("pageerror").then((error) => Promise.reject(error)),
@@ -124,7 +125,7 @@ test("exporta o planejamento e todas as informações da execução por agendame
     Ajudantes: "Ajudante E2E",
     "Placa do veículo": "ABC1D23",
     "Observações do atendimento": "Limpeza concluída.\n\nAcesso liberado pelo zelador.",
-    "N° de MTR": "001234567890",
+    "N° de MTR": "001234567890, 000000000123",
     "Tipo de descarte": "Fossa",
     "Quantidade do descarte (m³)": 32,
     "Estação de descarte": "TRATHO EFLUENTES",
