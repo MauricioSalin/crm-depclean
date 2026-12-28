@@ -133,6 +133,12 @@ test("exporta o planejamento e todas as informações da execução por agendame
     "Valor total do descarte": 608,
   })
   expect(headers).not.toContain("Anexos da execução")
+  expect(sheet!.autoFilter).toBe(`A${headerRowNumber}:Z${headerRowNumber + 1}`)
+  const measurements = workbook.getWorksheet("MTRs")!
+  expect(measurements.getCell("H2").value).toBe("001234567890")
+  expect(measurements.getCell("I2").value).toBe("000000000123")
+  expect(measurements.getCell("E2").value).toBe(32)
+  expect(measurements.rowCount).toBe(2)
 })
 
 for (const tab of ["services", "teams", "employees"]) {

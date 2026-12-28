@@ -1,4 +1,5 @@
-import { getScheduleById, type ScheduleRecord } from "@/lib/api/schedules"
+import { isAxiosError } from "axios"
+import { getScheduleById, uploadScheduleNa, type ScheduleRecord } from "@/lib/api/schedules"
 
 export function getScheduleForUploadRecovery(id: string) {
   return getScheduleById(id, { timeout: 10_000 }).catch(() => null)
@@ -20,4 +21,22 @@ export function remainingScheduleUploads(error: PendingScheduleUploadError, refr
     newlySaved.splice(index, 1)
     return false
   })
+}
+
+export async function uploadAttendanceFile(schedule: ScheduleRecord, file: File) {
+  const video = file.type.startsWith("video/") || /\.(mp4|mov|webm)$/i.test(file.name)
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await uploadScheduleNa(schedule.id, file)
+    } catch (error) {
+      if (!video || !isAxiosError(error) || error.code !== "ERR_NETWORK") throw error
+      const interrupted = new Error("A conexão caiu durante o envio do vídeo. Confira a conexão e toque em Reenviar pendentes.")
+      if (attempt >= 2) throw interrupted
+      await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)))
+      const refreshed = await getScheduleForUploadRecovery(schedule.id)
+      if (!refreshed?.data) throw interrupted
+      const pending = new PendingScheduleUploadError(error, [file], schedule)
+      if (!remainingScheduleUploads(pending, refreshed.data).length) return refreshed
+    }
+  }
 }

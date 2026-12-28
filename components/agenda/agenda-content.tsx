@@ -7,7 +7,7 @@ import { EmergencyExhaustedBadge } from "@/components/contratos/emergency-usage"
 
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { getScheduleForUploadRecovery, PendingScheduleUploadError, remainingScheduleUploads } from "@/lib/schedule-upload"
+import { uploadAttendanceFile, getScheduleForUploadRecovery, PendingScheduleUploadError, remainingScheduleUploads } from "@/lib/schedule-upload"
 import { useRouter, useSearchParams } from "next/navigation"
 import { toast } from "sonner"
 import {
@@ -32,7 +32,7 @@ import {
 import { listClients } from "@/lib/api/clients"
 import { listEmployees } from "@/lib/api/employees"
 import { getApiErrorMessage } from "@/lib/api/errors"
-import { listSchedules, createSchedule, updateSchedule, updateScheduleStatus, startSchedule, cancelScheduleAttendance, completeSchedule, cancelSchedule, reactivateSchedule, uploadScheduleNa, renameScheduleNa, deleteScheduleNa, getScheduleById, getScheduleForEditing, listScheduleCompletionEmployees, type ScheduleRecord } from "@/lib/api/schedules"
+import { listSchedules, createSchedule, updateSchedule, updateScheduleStatus, startSchedule, cancelScheduleAttendance, completeSchedule, cancelSchedule, reactivateSchedule, renameScheduleNa, deleteScheduleNa, getScheduleById, getScheduleForEditing, listScheduleCompletionEmployees, type ScheduleRecord } from "@/lib/api/schedules"
 import { listServices } from "@/lib/api/services"
 import { listTeams } from "@/lib/api/teams"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -875,7 +875,7 @@ export function AgendaContent({ openDialog, onDialogChange, availabilityOpen = f
       for (const [index, file] of files.entries()) {
         let response
         try {
-          response = await uploadScheduleNa(schedule.id, file)
+          response = await uploadAttendanceFile(updatedSchedule, file)
         } catch (error) {
           throw new PendingScheduleUploadError(error, files.slice(index), updatedSchedule)
         }

@@ -4,7 +4,7 @@ import { PartialCompletionAction } from "@/components/agendamentos/partial-compl
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { getScheduleForUploadRecovery, PendingScheduleUploadError, remainingScheduleUploads } from "@/lib/schedule-upload"
+import { uploadAttendanceFile, getScheduleForUploadRecovery, PendingScheduleUploadError, remainingScheduleUploads } from "@/lib/schedule-upload"
 import { ArrowLeft, Pencil } from "lucide-react"
 import { toast } from "sonner"
 
@@ -35,7 +35,6 @@ import {
   startSchedule,
   updateSchedule,
   updateScheduleStatus,
-  uploadScheduleNa,
   type ScheduleRecord,
 } from "@/lib/api/schedules"
 import { listClients } from "@/lib/api/clients"
@@ -234,7 +233,7 @@ export function ScheduleShortcutDialog({
       for (const [index, file] of files.entries()) {
         let response
         try {
-          response = await uploadScheduleNa(target.id, file)
+          response = await uploadAttendanceFile(updatedSchedule, file)
         } catch (error) {
           throw new PendingScheduleUploadError(error, files.slice(index), updatedSchedule)
         }

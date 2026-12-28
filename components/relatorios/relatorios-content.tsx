@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import { toast } from "sonner"
 import type { Worksheet } from "exceljs"
 import { useQuery } from "@tanstack/react-query"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -184,7 +185,8 @@ function normalizeReports(data?: Partial<ReportsAnalyticsRecord> | null): Report
 }
 
 function reportMtrs(disposal: ReportsAnalyticsRecord["scheduleDetails"][number]["attendanceDisposal"]) {
-  return disposal?.mtrNumbers?.filter(Boolean).join(", ") || disposal?.mtrNumber || "Não informado"
+  const numbers = [...(disposal?.mtrNumbers ?? []), ...(disposal?.mtrNumber ?? "").split(/[,;\n]/)]
+  return [...new Set(numbers.map(number => number.trim()).filter(Boolean))].join(", ") || "Não informado"
 }
 
 function formatReportDate(value: string) {
@@ -858,7 +860,10 @@ function styleDataSheet(sheet: Worksheet, rows: ExcelCell[][]) {
     return { width: Math.min(maxLength, 42) }
   })
   sheet.views = [{ state: "frozen", ySplit: 1 }]
-  sheet.autoFilter = `A1:${columnLetter(Math.max(1, rows[0]?.length ?? 1))}${Math.max(1, firstTableEndRow)}`
+  const detailHeader = rows.findIndex(row => row[0] === "Data agendada" && row.includes("N° de MTR"))
+  sheet.autoFilter = detailHeader >= 0
+    ? `A${detailHeader + 1}:${columnLetter(rows[detailHeader].length)}${rows.length}`
+    : `A1:${columnLetter(Math.max(1, rows[0]?.length ?? 1))}${Math.max(1, firstTableEndRow)}`
 
   sheet.eachRow((row, rowNumber) => {
     if (isEmptyRow(rows[rowNumber - 1])) {
@@ -1088,6 +1093,25 @@ async function downloadExcelReport(fileName: string, rows: ExcelCell[][], charts
   const dataSheet = workbook.addWorksheet("Dados")
   dataSheet.addRows(rows.length > 0 ? rows : [["Sem dados"]])
   styleDataSheet(dataSheet, rows.length > 0 ? rows : [["Sem dados"]])
+
+  const detailIndex = rows.findIndex(row => row[0] === "Data agendada" && row.includes("N° de MTR"))
+  if (detailIndex >= 0 && fileName.startsWith("depclean-services-")) {
+    const headers = rows[detailIndex]
+    const mtrIndex = headers.indexOf("N° de MTR")
+    const quantityIndex = headers.indexOf("Quantidade do descarte (m³)")
+    const disposals = rows.slice(detailIndex + 1).filter(row => row[quantityIndex] !== "")
+    const numbers = disposals.map(row => String(row[mtrIndex]).split(", "))
+    const mtrColumns = Array.from({ length: Math.max(1, ...numbers.map(list => list.length)) }, (_, i) => `MTR ${i + 1}`)
+    const fields = ["Data agendada", "Cliente", "Serviços", "Tipo de descarte", "Quantidade do descarte (m³)", "Estação de descarte", "Valor total do descarte"]
+    const columns = fields.map(field => headers.indexOf(field))
+    const measurements = [
+      [...fields, ...mtrColumns],
+      ...disposals.map((row, index) => [...columns.map(column => row[column]), ...numbers[index]]),
+    ]
+    const sheet = workbook.addWorksheet("MTRs")
+    sheet.addRows(measurements)
+    styleDataSheet(sheet, measurements)
+  }
 
   const chartsSheet = workbook.addWorksheet("Gráficos")
   chartsSheet.views = [{ showGridLines: false }]
@@ -1443,7 +1467,11 @@ export function RelatoriosContent() {
     try {
       setIsExporting(true)
       const result = await reportsQuery.refetch()
-      const data = result.data?.data ?? reports
+      const data = result.data?.data
+      if (result.isError || !Array.isArray(data?.scheduleDetails)) {
+        toast.error("Não foi possível atualizar os atendimentos. Tente gerar o relatório novamente.")
+        return
+      }
       await downloadExcelReport(
         reportFileName(selectedReport, dateRange),
         buildReportRows(data),

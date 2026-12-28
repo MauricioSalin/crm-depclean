@@ -49,7 +49,6 @@ import {
   type SchedulePayload,
   type ScheduleRecord,
   updateSchedule,
-  uploadScheduleNa,
 } from "@/lib/api/schedules"
 import { listServices, type ServiceRecord } from "@/lib/api/services"
 import { listTeams, type TeamRecord } from "@/lib/api/teams"
@@ -71,7 +70,7 @@ import {
 } from "@/lib/schedule-availability"
 import { canAccessScheduleCompletion, canStartSchedule } from "@/lib/schedule-permissions"
 import { cacheSavedSchedule } from "@/lib/schedule-query-cache"
-import { getScheduleForUploadRecovery, PendingScheduleUploadError, remainingScheduleUploads } from "@/lib/schedule-upload"
+import { uploadAttendanceFile, getScheduleForUploadRecovery, PendingScheduleUploadError, remainingScheduleUploads } from "@/lib/schedule-upload"
 import { scheduleDisposalValidationMessage, type ScheduleDisposalType } from "@/lib/schedule-disposal"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -965,7 +964,7 @@ export function AgendamentosContent({
       for (const [index, file] of files.entries()) {
         let response
         try {
-          response = await uploadScheduleNa(schedule.id, file)
+          response = await uploadAttendanceFile(updatedSchedule, file)
         } catch (error) {
           throw new PendingScheduleUploadError(error, files.slice(index), updatedSchedule)
         }
